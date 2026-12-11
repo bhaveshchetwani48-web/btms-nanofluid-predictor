@@ -1,0 +1,53 @@
+[server]
+# Serves ./static (the self-hosted IBM Plex font files) at app/static/...
+enableStaticServing = true
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#0E7C86"
+backgroundColor = "#F4F6F7"
+secondaryBackgroundColor = "#E8EDF0"
+textColor = "#15232D"
+borderColor = "#D5DDE2"
+showWidgetBorder = true
+baseRadius = "0.4rem"
+font = "IBM Plex Sans"
+headingFont = "IBM Plex Sans Condensed"
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+chartCategoricalColors = ["#2F78C4", "#B5652A", "#5E9E6E", "#7A8792"]
+dataframeHeaderBackgroundColor = "#E8EDF0"
+
+[theme.sidebar]
+backgroundColor = "#15232D"
+secondaryBackgroundColor = "#22343F"
+textColor = "#E6ECEF"
+primaryColor = "#4CC3CF"
+borderColor = "#2E4450"
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans"
+url = "app/static/fonts/ibm-plex-sans-latin-400-normal.woff2"
+weight = 400
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans"
+url = "app/static/fonts/ibm-plex-sans-latin-500-normal.woff2"
+weight = 500
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans"
+url = "app/static/fonts/ibm-plex-sans-latin-600-normal.woff2"
+weight = 600
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans Condensed"
+url = "app/static/fonts/ibm-plex-sans-condensed-latin-500-normal.woff2"
+weight = 500
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans Condensed"
+url = "app/static/fonts/ibm-plex-sans-condensed-latin-600-normal.woff2"
+weight = 600
