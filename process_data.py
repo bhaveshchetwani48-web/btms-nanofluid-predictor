@@ -4,7 +4,7 @@ process_data.py — turns the filled Excel sheet into clean ML datasets.
     python process_data.py data/BTMS_experiment_data.xlsx
 
 Outputs (in processed/):
-  run_summary.csv   one row per run  : inputs + Tmax, ΔT, coolant rise, Q, h, Nu, ΔP, pumping power ...
+  run_summary.csv   one row per run  : inputs + Tmax, ΔT, coolant rise, Q, h, Nu, exergy, ΔP, pumping power ...
   timeseries.csv    one row per reading: inputs + time + cell temperatures (for temperature-curve model)
   qc_report.txt     problems found in the data (read this every time!)
 
@@ -18,6 +18,21 @@ Formulas used (quasi-steady window = last STEADY_WINDOW_FRACTION of each run):
   ΔP   = P_in − P_out                            (kPa)
   W_p  = V̇ · ΔP                                  (W)      pumping power
   f    = 2 · ΔP · D_h / (ρ_nf · u² · L)          Darcy friction factor
+  (ΔP and W_p are recorded in run_summary.csv for reference and for the exergy balance below,
+   but they are not model outputs.)
+
+Exergy (second-law) analysis, same quasi-steady window, all temperatures in kelvin:
+  T0   = run's ambient temperature (dead state)
+  T_s  = mean cell-surface temperature
+  T_m  = (T_in + T_out) / 2                     mean coolant temperature
+  Ex_Q    = Q · (1 − T0/T_s)                              (W)  exergy of heat leaving the cells
+  Ex_gain = ṁ · cp_nf · ((T_out − T_in) − T0·ln(T_out/T_in))  (W)  exergy gained by the coolant
+  S_gen   = ṁ · cp_nf · ln(T_out/T_in) − Q/T_s + V̇·ΔP/T_m      (W/K) entropy generation, ΔP in Pa
+  Ex_dest = T0 · S_gen                                     (W)  exergy destruction
+  η_II    = Ex_gain / Ex_Q · 100                           (%)  second-law (exergy) efficiency
+  The three exergy outputs are left blank (NaN) for a run when the coolant temperature rise is
+  below 0.3 °C (thermocouple noise dominates), when Ex_Q ≤ 0 (cells not above ambient), or when
+  pressure readings are missing. Each case is listed in qc_report.txt.
 """
 import os
 import sys
@@ -37,9 +52,12 @@ TARGETS = {
     "Q_W":                ("Heat-transfer rate to coolant", "W"),
     "h_W_m2K":            ("Convective heat-transfer coefficient", "W/m²K"),
     "Nu":                 ("Nusselt number", "–"),
-    "dP_kPa":             ("Pressure drop across channel", "kPa"),
-    "Pump_W":             ("Pumping power", "W"),
+    "Ex_gain_W":          ("Exergy gained by coolant", "W"),
+    "Ex_dest_W":          ("Exergy destruction", "W"),
+    "eta_II_pct":         ("Exergy (second-law) efficiency", "%"),
 }
+MIN_COOLANT_RISE_C = 0.3   # below this, T_out − T_in is within thermocouple noise
+KELVIN = 273.15
 
 
 def load_excel(path):
@@ -130,6 +148,31 @@ def process(path):
         if pd.isna(dp):
             qc.append(f"[WARN] {rid}: no pressure readings.")
 
+        # exergy (second-law) analysis over the steady window, temperatures in kelvin
+        T0 = ambient + KELVIN
+        T_s = win["T_cell_avg"].mean() + KELVIN
+        T_i, T_o = t_in + KELVIN, t_out + KELVIN
+        T_m = (T_i + T_o) / 2
+        dp_win_pa = (win["P_in_kPa"] - win["P_out_kPa"]).mean() * 1000
+        ex_q = q * (1 - T0 / T_s)
+        ex_gain = ex_dest = eta_ii = np.nan
+        ex_reasons = []
+        if not dT_cool >= MIN_COOLANT_RISE_C:
+            ex_reasons.append(f"coolant temperature rise {dT_cool:.2f} °C is below {MIN_COOLANT_RISE_C} °C")
+        if not ex_q > 0:
+            ex_reasons.append(f"Ex_Q = {ex_q:.3g} W is not positive (cells not above ambient)")
+        if pd.isna(dp_win_pa):
+            ex_reasons.append("pressure readings missing in the steady window")
+        if ex_reasons:
+            for why in ex_reasons:
+                qc.append(f"[WARN] {rid}: exergy outputs left blank — {why}.")
+        else:
+            mcp = m_dot * props["cp"]
+            ex_gain = mcp * ((T_o - T_i) - T0 * np.log(T_o / T_i))
+            s_gen = mcp * np.log(T_o / T_i) - q / T_s + v_dot * dp_win_pa / T_m
+            ex_dest = T0 * s_gen
+            eta_ii = ex_gain / ex_q * 100
+
         tmax = r["T_cell_max"].max()
         summary_rows.append({
             "Run_ID": rid, "Purpose": run["Purpose"],
@@ -143,6 +186,9 @@ def process(path):
             "h_W_m2K": round(h, 1) if pd.notna(h) else np.nan,
             "Nu": round(nu, 2) if pd.notna(nu) else np.nan,
             "Re": round(re, 0),
+            "Ex_gain_W": round(ex_gain, 5) if pd.notna(ex_gain) else np.nan,
+            "Ex_dest_W": round(ex_dest, 5) if pd.notna(ex_dest) else np.nan,
+            "eta_II_pct": round(eta_ii, 3) if pd.notna(eta_ii) else np.nan,
             "dP_kPa": round(dp, 3) if pd.notna(dp) else np.nan,
             "Pump_W": round(pump, 4) if pd.notna(pump) else np.nan,
             "f_darcy": round(f, 5) if pd.notna(f) else np.nan,

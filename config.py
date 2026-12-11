@@ -9,7 +9,7 @@ Measure them on your college setup (or ask your guide / lab staff).
 # 1. Experiment design (from the synopsis, Table 1)
 # ---------------------------------------------------------------------------
 BASE_FLUID = "Water"                 # base fluid name (change if you use water+EG etc.)
-NANOFLUIDS = ["CuO", "SiO2"]         # nanoparticle types compared
+NANOFLUIDS = ["CuO", "Al2O3"]        # nanoparticle types compared
 FLUIDS = [BASE_FLUID] + NANOFLUIDS
 
 C_RATES = [0.5, 1.0, 1.5]            # battery discharge C-rate
@@ -25,8 +25,8 @@ VALIDATION_RUNS = [
     # test the model between concentrations.
     ("CuO", 10, 2.5, 1.25),
     ("CuO", 5, 1.5, 0.75),
-    ("SiO2", 10, 2.5, 1.25),
-    ("SiO2", 15, 1.5, 0.75),
+    ("Al2O3", 10, 2.5, 1.25),
+    ("Al2O3", 15, 1.5, 0.75),
     (BASE_FLUID, 0, 2.5, 1.25),
     (BASE_FLUID, 0, 1.5, 0.75),
 ]
@@ -74,7 +74,7 @@ BASE_FLUID_PROPS = {   # water at ~30 °C
 }
 PARTICLE_PROPS = {
     "CuO":  {"rho": 6320.0, "cp": 551.0, "k": 33.0},   # copper(II) oxide
-    "SiO2": {"rho": 2200.0, "cp": 745.0, "k": 1.38},   # fused silica
+    "Al2O3": {"rho": 3970.0, "cp": 765.0, "k": 40.0},  # alumina (aluminium oxide)
 }
 
 # ---------------------------------------------------------------------------

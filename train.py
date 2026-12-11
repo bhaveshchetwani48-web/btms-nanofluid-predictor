@@ -4,7 +4,7 @@ train.py — trains and compares ML models on the processed data.
     python train.py
 
 What it does
-  A) "Summary" models  — one model per output (Tmax rise, ΔT, Q, h, Nu, ΔP, pumping power ...)
+  A) "Summary" models  — one model per output (Tmax rise, ΔT, Q, h, Nu, exergy ...)
      Inputs : Fluid, Conc_pct_ww, Flow_lpm, C_rate
      Candidates: RSM (2nd-order polynomial), Gaussian Process, Random Forest,
                  Gradient Boosting, small Neural Network (ANN)

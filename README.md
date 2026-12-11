@@ -1,12 +1,12 @@
 # BTMS Nanofluid Predictor
 
-ML + website for the major project **"Comparative study of CuO and fused silica (SiO₂) nanofluids for
+ML + website for the major project **"Comparative study of CuO and alumina (Al₂O₃) nanofluids for
 liquid cooling in a serpentine-channel Battery Thermal Management System"**
 (Bhavesh Chetwani, Chirag Gupta · Guide: Dr. Rajesh Kumar · DEI Agra).
 
 ```
 Lab readings (Excel)  →  process_data.py  →  train.py  →  app.py (website)
-   you fill this          Q, h, Nu, ΔP...     5 ML models     anyone can use
+   you fill this          Q, h, Nu, exergy   5 ML models     anyone can use
 ```
 
 ---
@@ -21,7 +21,7 @@ Lab readings (Excel)  →  process_data.py  →  train.py  →  app.py (website)
 | `make_template.py` | Re-creates the blank Excel sheet (if you change the plan in `config.py`). |
 | `generate_demo_data.py` | Makes the fake demo data. |
 | `properties.py` | Nanofluid density, cp, k, viscosity (Maxwell, Brinkman, mixing rule, or your measured values). |
-| `process_data.py` | Reads the Excel file → calculates Tmax, ΔT, Q, h, Nu, Re, ΔP, pumping power for every run. |
+| `process_data.py` | Reads the Excel file → calculates Tmax, ΔT, Q, h, Nu, Re, ΔP, pumping power and exergy (gained, destroyed, second-law efficiency) for every run. |
 | `train.py` | Trains and compares 5 ML models, saves the best one for each output. |
 | `curve_model.py` | Physics-shaped model for temperature-vs-time curves (first-order heating curve + Gaussian Process). |
 | `app.py` | The website (Streamlit). |
@@ -45,7 +45,7 @@ python process_data.py data/DEMO_experiment_data.xlsx
 python train.py
 streamlit run app.py
 ```
-The website opens in your browser (http://localhost:8501). A yellow "Demo mode" banner shows that the data is fake.
+The website opens in your browser (http://localhost:8501). Remember the demo data is fake: its predictions only show how the tool works.
 `train.py` takes about 3–6 minutes.
 
 ---
@@ -85,7 +85,7 @@ Rules:
    python train.py
    ```
    It prints the best model and accuracy (R², RMSE) for every output.
-4. Check the website: `streamlit run app.py`. The demo banner disappears automatically when real data is used.
+4. Check the website: `streamlit run app.py`.
 
 You can do steps 2–4 any time with partial data (e.g. after the water runs) to catch problems early.
 At least ~10 finished runs are needed before training works.
@@ -118,6 +118,8 @@ The website updates by itself in about a minute.
 2. **Coolant temperature rise will be tiny.** At 1–3 L/min water carries heat away so fast that T_out − T_in may be
    only 0.05–0.5 °C. Ordinary K-type thermocouples are only accurate to about ±0.5–1 °C, so **Q, h and Nu
    calculated from them would be mostly noise.** (The demo data shows this: the h and Nu models score much lower.)
+   For the same reason the exergy outputs are left blank for any run with a coolant rise below 0.3 °C — in the
+   demo data that removes every 0.5C run, so exergy at 0.5C is extrapolated (the website says so).
    Fixes: use calibrated RTDs/PT100s or a differential thermocouple at inlet/outlet; calibrate both sensors together
    in the same water bath; or also compute heat generation electrically.
 3. **h and Nu definition.** With no thermocouples on the cooling-plate wall, the code uses the average cell
@@ -125,9 +127,9 @@ The website updates by itself in about a minute.
    can, glue 2–3 thermocouples on the plate and list them in `PLATE_WALL_TCS` in `config.py`. State in the report
    which definition you used.
 4. **Measure the viscosity** of each nanofluid (lab viscometer). Brinkman's formula usually under-predicts it, and
-   viscosity drives pressure drop, Re and pumping power.
+   viscosity drives pressure drop, Re and exergy destruction.
 5. **Stability:** fixed sonication time, surfactant if needed, and a quick settling check before every run.
-6. **Title vs content:** the title says "green nanofluid", but the synopsis studies fused silica (SiO₂). Align them.
+6. **Title vs content:** the title says "green nanofluid", but the synopsis studies alumina (Al₂O₃). Align them.
 7. **Repeat a few runs** (e.g. 3–5 settings twice). The difference between repeats = experimental uncertainty —
    the model can't be more accurate than that, and examiners like seeing it.
 
@@ -135,7 +137,8 @@ The website updates by itself in about a minute.
 
 ## 8. Writing the ML part of the report (outline)
 
-- **Dataset:** N runs × 4 inputs (coolant type, concentration, flow rate, C-rate) → 8 outputs.
+- **Dataset:** N runs × 4 inputs (coolant type, concentration, flow rate, C-rate) → 9 outputs (Tmax rise, ΔT,
+  coolant rise, Q, h, Nu, exergy gained, exergy destruction, second-law efficiency).
   Reduced from raw thermocouple and pressure readings using the formulas in `process_data.py` (copy them).
 - **Models:** second-order response surface (RSM), Gaussian Process Regression, Random Forest, Gradient Boosting,
   Artificial Neural Network (2×16 neurons).
@@ -146,7 +149,9 @@ The website updates by itself in about a minute.
   then predicts (y₀, A, τ, B) from the inputs. Compared against Random Forest, Gradient Boosting and ANN with
   GroupKFold by run. Tree models score well in CV but fail at in-between C-rates — the validation runs show this.
 - **Feature importance:** permutation importance (which input affects each output most).
-- **Optimisation:** grid search over the trained model to find the lowest pumping power that keeps
-  T_max and ΔT under chosen limits (website → *Best setting finder*). Thermo-hydraulic comparison with the
-  Performance Evaluation Criterion, PEC = (Nu/Nu₀)/(f/f₀)^⅓.
+- **Exergy (second-law) analysis:** dead state = room temperature T₀. Ex_Q = Q(1 − T₀/T_s),
+  Ex_gain = ṁ·cp·[(T_out − T_in) − T₀·ln(T_out/T_in)], S_gen = ṁ·cp·ln(T_out/T_in) − Q/T_s + V̇·ΔP/T_m,
+  Ex_dest = T₀·S_gen, η_II = Ex_gain/Ex_Q (kelvin throughout; details in `process_data.py`).
+- **Optimisation:** grid search over the trained model to find the setting with the lowest exergy destruction
+  that keeps T_max and ΔT under chosen limits (website → *Best setting by exergy*).
 - **Limitations:** valid only inside the tested range and for this setup.
