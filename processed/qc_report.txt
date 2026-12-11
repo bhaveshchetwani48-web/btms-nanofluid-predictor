@@ -1,0 +1,36 @@
+69 runs marked Done, 0 skipped (Planned/Discard).
+[WARN] R01: coolant temperature rise only 0.07 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R02: coolant temperature rise only 0.08 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R03: coolant temperature rise only 0.23 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R04: coolant temperature rise only 0.28 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R08: coolant temperature rise only 0.17 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R10: coolant temperature rise only 0.24 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R13: coolant temperature rise only 0.06 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R14: coolant temperature rise only 0.18 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R15: coolant temperature rise only 0.13 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R16: coolant temperature rise only 0.29 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R21: coolant temperature rise only 0.20 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R23: coolant temperature rise only 0.04 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R25: coolant temperature rise only 0.30 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R26: coolant temperature rise only 0.14 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R27: coolant temperature rise only 0.06 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R29: coolant temperature rise only 0.21 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R32: coolant temperature rise only 0.08 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R34: coolant temperature rise only 0.09 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R35: coolant temperature rise only 0.15 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R40: coolant temperature rise only 0.19 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R42: coolant temperature rise only 0.04 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R43: coolant temperature rise only 0.17 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R45: coolant temperature rise only 0.10 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R47: coolant temperature rise only 0.07 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R49: coolant temperature rise only 0.22 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R51: coolant temperature rise only 0.11 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R53: coolant temperature rise only 0.15 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R56: coolant temperature rise only 0.16 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R57: coolant temperature rise only 0.09 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R59: coolant temperature rise only 0.18 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R61: coolant temperature rise only 0.06 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R65: coolant temperature rise only 0.25 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R67: coolant temperature rise only 0.24 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R69: coolant temperature rise only 0.22 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+Processed 69 runs, 1068 time-series rows. Data type: DEMO (synthetic)

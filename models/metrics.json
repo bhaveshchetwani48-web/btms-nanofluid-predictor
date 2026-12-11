@@ -1,0 +1,482 @@
+{
+  "data_type": "DEMO",
+  "trained_at": "2026-10-02 13:39",
+  "n_train_runs": 63,
+  "n_validation_runs": 6,
+  "input_ranges": {
+    "Flow_lpm": [
+      0.94,
+      3.11
+    ],
+    "C_rate": [
+      0.5,
+      1.5
+    ],
+    "Conc_pct_ww": {
+      "CuO": [
+        5.0,
+        15.0
+      ],
+      "SiO2": [
+        5.0,
+        15.0
+      ],
+      "Water": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "summary": {
+    "Tmax_rise_C": {
+      "label": "Max battery temperature rise above ambient",
+      "unit": "°C",
+      "best_model": "Gaussian Process",
+      "n_train_runs": 63,
+      "loo_cv": {
+        "RSM (polynomial)": {
+          "R2": 0.9909,
+          "RMSE": 0.6464,
+          "MAE": 0.5127
+        },
+        "Gaussian Process": {
+          "R2": 0.9954,
+          "RMSE": 0.4595,
+          "MAE": 0.3317
+        },
+        "Random Forest": {
+          "R2": 0.9941,
+          "RMSE": 0.5218,
+          "MAE": 0.3571
+        },
+        "Gradient Boosting": {
+          "R2": 0.994,
+          "RMSE": 0.5255,
+          "MAE": 0.3942
+        },
+        "Neural Network (ANN)": {
+          "R2": 0.9925,
+          "RMSE": 0.5867,
+          "MAE": 0.4199
+        }
+      },
+      "importance": {
+        "Fluid": 0.0011,
+        "Conc_pct_ww": 0.0007,
+        "Flow_lpm": 0.1001,
+        "C_rate": 0.8981
+      },
+      "validation": {
+        "R2": 0.9461,
+        "RMSE": 0.6168,
+        "MAE": 0.575
+      }
+    },
+    "dT_cell_max_C": {
+      "label": "Max temperature difference across module (ΔT)",
+      "unit": "°C",
+      "best_model": "Gaussian Process",
+      "n_train_runs": 63,
+      "loo_cv": {
+        "RSM (polynomial)": {
+          "R2": 0.9437,
+          "RMSE": 0.255,
+          "MAE": 0.2041
+        },
+        "Gaussian Process": {
+          "R2": 0.9553,
+          "RMSE": 0.2273,
+          "MAE": 0.1728
+        },
+        "Random Forest": {
+          "R2": 0.9551,
+          "RMSE": 0.2278,
+          "MAE": 0.1724
+        },
+        "Gradient Boosting": {
+          "R2": 0.9501,
+          "RMSE": 0.2401,
+          "MAE": 0.1851
+        },
+        "Neural Network (ANN)": {
+          "R2": 0.906,
+          "RMSE": 0.3296,
+          "MAE": 0.248
+        }
+      },
+      "importance": {
+        "Fluid": 0.0,
+        "Conc_pct_ww": 0.0037,
+        "Flow_lpm": 0.1567,
+        "C_rate": 0.8397
+      },
+      "validation": {
+        "R2": 0.9215,
+        "RMSE": 0.146,
+        "MAE": 0.1413
+      }
+    },
+    "dT_coolant_C": {
+      "label": "Coolant temperature rise (T_out − T_in)",
+      "unit": "°C",
+      "best_model": "Gaussian Process",
+      "n_train_runs": 63,
+      "loo_cv": {
+        "RSM (polynomial)": {
+          "R2": 0.9671,
+          "RMSE": 0.0678,
+          "MAE": 0.0545
+        },
+        "Gaussian Process": {
+          "R2": 0.9922,
+          "RMSE": 0.0331,
+          "MAE": 0.0239
+        },
+        "Random Forest": {
+          "R2": 0.9808,
+          "RMSE": 0.0519,
+          "MAE": 0.0374
+        },
+        "Gradient Boosting": {
+          "R2": 0.9831,
+          "RMSE": 0.0486,
+          "MAE": 0.0387
+        },
+        "Neural Network (ANN)": {
+          "R2": 0.9792,
+          "RMSE": 0.0539,
+          "MAE": 0.0377
+        }
+      },
+      "importance": {
+        "Fluid": 0.0,
+        "Conc_pct_ww": 0.0,
+        "Flow_lpm": 0.3178,
+        "C_rate": 0.6822
+      },
+      "validation": {
+        "R2": 0.7984,
+        "RMSE": 0.0351,
+        "MAE": 0.0297
+      }
+    },
+    "Q_W": {
+      "label": "Heat-transfer rate to coolant",
+      "unit": "W",
+      "best_model": "Gaussian Process",
+      "n_train_runs": 63,
+      "loo_cv": {
+        "RSM (polynomial)": {
+          "R2": 0.9724,
+          "RMSE": 5.5293,
+          "MAE": 3.9406
+        },
+        "Gaussian Process": {
+          "R2": 0.9788,
+          "RMSE": 4.8498,
+          "MAE": 3.341
+        },
+        "Random Forest": {
+          "R2": 0.9718,
+          "RMSE": 5.594,
+          "MAE": 3.9429
+        },
+        "Gradient Boosting": {
+          "R2": 0.9656,
+          "RMSE": 6.1744,
+          "MAE": 4.156
+        },
+        "Neural Network (ANN)": {
+          "R2": 0.9529,
+          "RMSE": 7.2245,
+          "MAE": 5.4755
+        }
+      },
+      "importance": {
+        "Fluid": 0.0002,
+        "Conc_pct_ww": 0.0,
+        "Flow_lpm": 0.0008,
+        "C_rate": 0.999
+      },
+      "validation": {
+        "R2": 0.9005,
+        "RMSE": 6.603,
+        "MAE": 5.2921
+      }
+    },
+    "h_W_m2K": {
+      "label": "Convective heat-transfer coefficient",
+      "unit": "W/m²K",
+      "best_model": "Gaussian Process",
+      "n_train_runs": 63,
+      "loo_cv": {
+        "RSM (polynomial)": {
+          "R2": 0.3591,
+          "RMSE": 83.1734,
+          "MAE": 53.824
+        },
+        "Gaussian Process": {
+          "R2": 0.4817,
+          "RMSE": 74.7914,
+          "MAE": 45.5833
+        },
+        "Random Forest": {
+          "R2": 0.3677,
+          "RMSE": 82.6113,
+          "MAE": 48.2915
+        },
+        "Gradient Boosting": {
+          "R2": 0.008,
+          "RMSE": 103.4742,
+          "MAE": 65.3219
+        },
+        "Neural Network (ANN)": {
+          "R2": -0.2276,
+          "RMSE": 115.1077,
+          "MAE": 78.7391
+        }
+      },
+      "importance": {
+        "Fluid": 0.0101,
+        "Conc_pct_ww": 0.0,
+        "Flow_lpm": 0.9472,
+        "C_rate": 0.0427
+      },
+      "validation": {
+        "R2": 0.5638,
+        "RMSE": 34.7115,
+        "MAE": 25.675
+      }
+    },
+    "Nu": {
+      "label": "Nusselt number",
+      "unit": "–",
+      "best_model": "Gaussian Process",
+      "n_train_runs": 63,
+      "loo_cv": {
+        "RSM (polynomial)": {
+          "R2": 0.3592,
+          "RMSE": 0.4871,
+          "MAE": 0.3161
+        },
+        "Gaussian Process": {
+          "R2": 0.4592,
+          "RMSE": 0.4475,
+          "MAE": 0.2704
+        },
+        "Random Forest": {
+          "R2": 0.3523,
+          "RMSE": 0.4897,
+          "MAE": 0.2891
+        },
+        "Gradient Boosting": {
+          "R2": 0.0377,
+          "RMSE": 0.5969,
+          "MAE": 0.3765
+        },
+        "Neural Network (ANN)": {
+          "R2": 0.1151,
+          "RMSE": 0.5724,
+          "MAE": 0.3705
+        }
+      },
+      "importance": {
+        "Fluid": 0.0197,
+        "Conc_pct_ww": 0.0,
+        "Flow_lpm": 0.9401,
+        "C_rate": 0.0402
+      },
+      "validation": {
+        "R2": 0.5514,
+        "RMSE": 0.2182,
+        "MAE": 0.1649
+      }
+    },
+    "dP_kPa": {
+      "label": "Pressure drop across channel",
+      "unit": "kPa",
+      "best_model": "Gaussian Process",
+      "n_train_runs": 63,
+      "loo_cv": {
+        "RSM (polynomial)": {
+          "R2": 0.9994,
+          "RMSE": 0.3057,
+          "MAE": 0.1794
+        },
+        "Gaussian Process": {
+          "R2": 0.9997,
+          "RMSE": 0.1982,
+          "MAE": 0.1319
+        },
+        "Random Forest": {
+          "R2": 0.9972,
+          "RMSE": 0.6535,
+          "MAE": 0.4263
+        },
+        "Gradient Boosting": {
+          "R2": 0.9985,
+          "RMSE": 0.4714,
+          "MAE": 0.3008
+        },
+        "Neural Network (ANN)": {
+          "R2": 0.9996,
+          "RMSE": 0.2539,
+          "MAE": 0.1812
+        }
+      },
+      "importance": {
+        "Fluid": 0.0,
+        "Conc_pct_ww": 0.0064,
+        "Flow_lpm": 0.9936,
+        "C_rate": 0.0
+      },
+      "validation": {
+        "R2": 0.9996,
+        "RMSE": 0.1426,
+        "MAE": 0.1093
+      }
+    },
+    "Pump_W": {
+      "label": "Pumping power",
+      "unit": "W",
+      "best_model": "Gaussian Process",
+      "n_train_runs": 63,
+      "loo_cv": {
+        "RSM (polynomial)": {
+          "R2": 0.9992,
+          "RMSE": 0.0193,
+          "MAE": 0.0097
+        },
+        "Gaussian Process": {
+          "R2": 0.9998,
+          "RMSE": 0.0097,
+          "MAE": 0.0058
+        },
+        "Random Forest": {
+          "R2": 0.9966,
+          "RMSE": 0.0406,
+          "MAE": 0.0243
+        },
+        "Gradient Boosting": {
+          "R2": 0.9983,
+          "RMSE": 0.0287,
+          "MAE": 0.0159
+        },
+        "Neural Network (ANN)": {
+          "R2": 0.9996,
+          "RMSE": 0.014,
+          "MAE": 0.0088
+        }
+      },
+      "importance": {
+        "Fluid": 0.0,
+        "Conc_pct_ww": 0.0044,
+        "Flow_lpm": 0.9956,
+        "C_rate": 0.0
+      },
+      "validation": {
+        "R2": 0.9996,
+        "RMSE": 0.0082,
+        "MAE": 0.0064
+      }
+    }
+  },
+  "curve": {
+    "Tmax_rise_C": {
+      "label": "Max cell temperature rise above ambient",
+      "unit": "°C",
+      "best_model": "Physics-shaped curve + GPR",
+      "cv_groupkfold": {
+        "Random Forest": {
+          "R2": 0.9938,
+          "RMSE": 0.3518,
+          "MAE": 0.2608
+        },
+        "Gradient Boosting": {
+          "R2": 0.9793,
+          "RMSE": 0.6409,
+          "MAE": 0.4335
+        },
+        "Neural Network (ANN)": {
+          "R2": 0.9888,
+          "RMSE": 0.4715,
+          "MAE": 0.3531
+        },
+        "Physics-shaped curve + GPR": {
+          "R2": 0.9953,
+          "RMSE": 0.3047,
+          "MAE": 0.2248
+        }
+      },
+      "validation": {
+        "R2": 0.9934,
+        "RMSE": 0.2098,
+        "MAE": 0.1703
+      }
+    },
+    "Tavg_rise_C": {
+      "label": "Average cell temperature rise above ambient",
+      "unit": "°C",
+      "best_model": "Physics-shaped curve + GPR",
+      "cv_groupkfold": {
+        "Random Forest": {
+          "R2": 0.9942,
+          "RMSE": 0.3064,
+          "MAE": 0.2253
+        },
+        "Gradient Boosting": {
+          "R2": 0.9792,
+          "RMSE": 0.5801,
+          "MAE": 0.387
+        },
+        "Neural Network (ANN)": {
+          "R2": 0.9908,
+          "RMSE": 0.3866,
+          "MAE": 0.2727
+        },
+        "Physics-shaped curve + GPR": {
+          "R2": 0.9966,
+          "RMSE": 0.2344,
+          "MAE": 0.1736
+        }
+      },
+      "validation": {
+        "R2": 0.9857,
+        "RMSE": 0.2787,
+        "MAE": 0.2454
+      }
+    },
+    "dT_cell_C": {
+      "label": "Temperature difference across module (ΔT)",
+      "unit": "°C",
+      "best_model": "Random Forest",
+      "cv_groupkfold": {
+        "Random Forest": {
+          "R2": 0.927,
+          "RMSE": 0.1901,
+          "MAE": 0.1482
+        },
+        "Gradient Boosting": {
+          "R2": 0.9144,
+          "RMSE": 0.2059,
+          "MAE": 0.1574
+        },
+        "Neural Network (ANN)": {
+          "R2": 0.8683,
+          "RMSE": 0.2553,
+          "MAE": 0.1879
+        },
+        "Physics-shaped curve + GPR": {
+          "R2": -1.5164,
+          "RMSE": 1.1161,
+          "MAE": 0.6951
+        }
+      },
+      "validation": {
+        "R2": 0.066,
+        "RMSE": 0.3878,
+        "MAE": 0.2979
+      }
+    }
+  }
+}
