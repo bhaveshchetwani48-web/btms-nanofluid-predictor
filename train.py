@@ -4,7 +4,7 @@ train.py — trains and compares ML models on the processed data.
     python train.py
 
 What it does
-  A) "Summary" models  — one model per output (Tmax rise, ΔT, Q, h, Nu, exergy ...)
+  A) "Summary" models  — one model per output (Tmax rise, average cell rise, ΔT, Q, h, Nu, ΔP ...)
      Inputs : Fluid, Conc_pct_ww, Flow_lpm, C_rate
      Candidates: RSM (2nd-order polynomial), Gaussian Process, Random Forest,
                  Gradient Boosting, small Neural Network (ANN)
@@ -15,8 +15,16 @@ What it does
      Candidates: Random Forest, Gradient Boosting, ANN, and a physics-shaped
                  curve model (see curve_model.py) that interpolates smoothly.
      Evaluation: GroupKFold by run (no rows from the same run in train and test).
+  C) Exergy — NOT learned directly (it amplifies thermocouple noise). It is calculated with
+     exergy.exergy_from_predictions from the predicted coolant rise (Q = ṁ·cp·ΔT), average cell rise
+     and ΔP, exactly as the website does (T0 = ambient, T_in = ambient + mean measured inlet offset).
+     The leave-one-run-out predictions are used, and the result is compared with the MEASURED exergy
+     of every run that has one -> metrics["exergy_derived"].
 
-Outputs in models/: *.joblib models, metrics.json, loo_predictions.csv, validation_predictions.csv
+Hidden targets (HIDDEN_TARGETS) are modelled and saved but never shown on the website.
+
+Outputs in models/: *.joblib models, metrics.json, loo_predictions.csv, validation_predictions.csv,
+                    exergy_derived.csv
 """
 import json
 import os
@@ -40,10 +48,13 @@ from sklearn.preprocessing import OneHotEncoder, PolynomialFeatures, StandardSca
 
 import config as C
 from curve_model import CurveParamGPR
+from exergy import EXERGY_OUTPUTS, exergy_from_predictions
 from process_data import INPUT_COLS, TARGETS
 
 warnings.filterwarnings("ignore")
 LOG_TARGETS = {"dP_kPa", "Pump_W"}          # power-law physics -> model log(y)
+HIDDEN_TARGETS = {"dP_kPa"}                 # modelled (needed for exergy) but not shown on the website
+EXERGY_INPUTS = ["dT_coolant_C", "Tcell_avg_rise_C", "dP_kPa"]
 CURVE_TARGETS = {
     "Tmax_rise_C": "Max cell temperature rise above ambient",
     "Tavg_rise_C": "Average cell temperature rise above ambient",
@@ -129,7 +140,7 @@ def train_summary_models(summary, metrics):
             loo_rows.append({"target": target, "Run_ID": rid, "actual": a, "predicted": p})
 
         entry = {"label": label, "unit": unit, "best_model": best, "n_train_runs": int(len(tr)),
-                 "loo_cv": results, "importance": grouped_importance(final, X, y)}
+                 "hidden": target in HIDDEN_TARGETS, "loo_cv": results, "importance": grouped_importance(final, X, y)}
         vv = valid.dropna(subset=[target])
         if len(vv):
             vp = final.predict(vv[INPUT_COLS])
@@ -145,6 +156,70 @@ def train_summary_models(summary, metrics):
 
     pd.DataFrame(loo_rows).to_csv(os.path.join(C.MODELS_DIR, "loo_predictions.csv"), index=False)
     pd.DataFrame(val_rows).to_csv(os.path.join(C.MODELS_DIR, "validation_predictions.csv"), index=False)
+    return pd.DataFrame(loo_rows), pd.DataFrame(val_rows)
+
+
+def derive_exergy(summary, loo, val, metrics):
+    """Exergy calculated from predicted outputs (as on the website) vs. measured exergy."""
+    missing = [t for t in EXERGY_INPUTS if t not in metrics["summary"]]
+    if missing:
+        print(f"  [skip] exergy: no model for {', '.join(missing)}")
+        return
+    # coolant inlet sits slightly above room temperature (pump heat, reservoir); no input predicts it,
+    # so use the mean offset. For each left-out run the offset is the mean of the OTHER training runs.
+    tr = summary[summary["Purpose"] == "Train"]
+    tr_off = (tr["T_in_C"] - tr["Ambient_C"]).dropna()
+    offset = float(tr_off.mean())
+    loo_offset = {rid: (tr_off.sum() - tr_off[i]) / (len(tr_off) - 1)
+                  for i, rid in zip(tr_off.index, tr.loc[tr_off.index, "Run_ID"])}
+    rows = []
+    for split, preds in [("Train", loo), ("Validation", val)]:
+        if not len(preds):
+            continue
+        wide = preds.pivot_table(index="Run_ID", columns="target", values="predicted")
+        for _, run in summary[summary["Purpose"] == split].iterrows():
+            if run["Run_ID"] not in wide.index:
+                continue
+            p = wide.loc[run["Run_ID"]]
+            amb = run["Ambient_C"]
+            off = loo_offset.get(run["Run_ID"], offset) if split == "Train" else offset
+            # exactly what the website does
+            d = exergy_from_predictions(run["Fluid"], run["Conc_pct_ww"], run["Flow_lpm"], amb,
+                                        p.get("dT_coolant_C"), p.get("Tcell_avg_rise_C"), p.get("dP_kPa"), off)
+            # diagnostic: same predictions, but each run's measured inlet temperature
+            d_in = exergy_from_predictions(run["Fluid"], run["Conc_pct_ww"], run["Flow_lpm"], amb,
+                                           p.get("dT_coolant_C"), p.get("Tcell_avg_rise_C"), p.get("dP_kPa"),
+                                           run["T_in_C"] - amb)
+            row = {"Run_ID": run["Run_ID"], "Purpose": split, **{k: run[k] for k in INPUT_COLS}}
+            for t in EXERGY_OUTPUTS:
+                row[f"{t}_measured"] = run[t]
+                row[f"{t}_derived"] = d[t]
+                row[f"{t}_derived_measured_Tin"] = d_in[t]
+            rows.append(row)
+    df = pd.DataFrame(rows)
+    df.to_csv(os.path.join(C.MODELS_DIR, "exergy_derived.csv"), index=False)
+
+    out = {"method": "Calculated with exergy.exergy_from_predictions from the leave-one-run-out predictions of "
+                     + ", ".join(EXERGY_INPUTS) + " (Q = m_dot*cp*dT), with T0 = ambient and "
+                     "T_in = ambient + inlet_offset_C (as on the website). "
+                     "Compared with measured exergy on runs where it exists.",
+           "inlet_offset_C": round(offset, 4), "outputs": {}}
+    print(f"  coolant inlet offset (mean T_in − ambient of training runs) = {offset:.3f} °C")
+    for t, (label, unit) in EXERGY_OUTPUTS.items():
+        entry = {"label": label, "unit": unit}
+        for split, key in [("Train", "loo_cv"), ("Validation", "validation")]:
+            ok = df[(df["Purpose"] == split) & df[f"{t}_measured"].notna() & df[f"{t}_derived"].notna()]
+            if len(ok) > 1:
+                entry[key] = {**scores(ok[f"{t}_measured"], ok[f"{t}_derived"]), "n_runs": int(len(ok))}
+                if split == "Train":
+                    entry["loo_cv_with_measured_T_in"] = scores(ok[f"{t}_measured"], ok[f"{t}_derived_measured_Tin"])
+        out["outputs"][t] = entry
+        cv, va = entry.get("loo_cv"), entry.get("validation")
+        if cv:
+            print(f"  {t:15s} derived vs measured: LOO R2={cv['R2']:.3f}  RMSE={cv['RMSE']:.3f} {unit} "
+                  f"({cv['n_runs']} runs)" + (f" | validation R2={va['R2']:.3f} ({va['n_runs']} runs)" if va else "")
+                  + f" | with measured T_in: R2={entry['loo_cv_with_measured_T_in']['R2']:.3f}")
+    metrics["exergy_derived"] = out
 
 
 def train_curve_models(ts, metrics):
@@ -206,8 +281,10 @@ def main():
     }
     print(f"Data: {data_type} | {len(train)} training runs | {metrics['n_validation_runs']} validation runs")
     print("A) Summary models (Leave-One-Run-Out CV):")
-    train_summary_models(summary, metrics)
+    loo, val = train_summary_models(summary, metrics)
     print(f"   ({time.time() - t0:.0f}s)")
+    print("C) Exergy calculated from predictions, compared with measured exergy:")
+    derive_exergy(summary, loo, val, metrics)
     print("B) Temperature-curve models (GroupKFold by run):")
     train_curve_models(ts, metrics)
     with open(os.path.join(C.MODELS_DIR, "metrics.json"), "w", encoding="utf-8") as fh:

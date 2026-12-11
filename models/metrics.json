@@ -1,6 +1,6 @@
 {
   "data_type": "DEMO",
-  "trained_at": "2026-12-11 19:45",
+  "trained_at": "2026-12-11 20:10",
   "n_train_runs": 63,
   "n_validation_runs": 6,
   "input_ranges": {
@@ -33,6 +33,7 @@
       "unit": "°C",
       "best_model": "Gaussian Process",
       "n_train_runs": 63,
+      "hidden": false,
       "loo_cv": {
         "RSM (polynomial)": {
           "R2": 0.9907,
@@ -72,11 +73,57 @@
         "MAE": 0.5269
       }
     },
+    "Tcell_avg_rise_C": {
+      "label": "Average cell temperature rise above ambient",
+      "unit": "°C",
+      "best_model": "Gaussian Process",
+      "n_train_runs": 63,
+      "hidden": false,
+      "loo_cv": {
+        "RSM (polynomial)": {
+          "R2": 0.9907,
+          "RMSE": 0.5261,
+          "MAE": 0.4067
+        },
+        "Gaussian Process": {
+          "R2": 0.9963,
+          "RMSE": 0.3333,
+          "MAE": 0.242
+        },
+        "Random Forest": {
+          "R2": 0.9941,
+          "RMSE": 0.4186,
+          "MAE": 0.2847
+        },
+        "Gradient Boosting": {
+          "R2": 0.9941,
+          "RMSE": 0.4193,
+          "MAE": 0.3198
+        },
+        "Neural Network (ANN)": {
+          "R2": 0.9947,
+          "RMSE": 0.3963,
+          "MAE": 0.2903
+        }
+      },
+      "importance": {
+        "Fluid": 0.0012,
+        "Conc_pct_ww": 0.0006,
+        "Flow_lpm": 0.0987,
+        "C_rate": 0.8994
+      },
+      "validation": {
+        "R2": 0.9814,
+        "RMSE": 0.3006,
+        "MAE": 0.2719
+      }
+    },
     "dT_cell_max_C": {
       "label": "Max temperature difference across module (ΔT)",
       "unit": "°C",
       "best_model": "Random Forest",
       "n_train_runs": 63,
+      "hidden": false,
       "loo_cv": {
         "RSM (polynomial)": {
           "R2": 0.9451,
@@ -121,6 +168,7 @@
       "unit": "°C",
       "best_model": "Gaussian Process",
       "n_train_runs": 63,
+      "hidden": false,
       "loo_cv": {
         "RSM (polynomial)": {
           "R2": 0.967,
@@ -165,6 +213,7 @@
       "unit": "W",
       "best_model": "Gaussian Process",
       "n_train_runs": 63,
+      "hidden": false,
       "loo_cv": {
         "RSM (polynomial)": {
           "R2": 0.9726,
@@ -209,6 +258,7 @@
       "unit": "W/m²K",
       "best_model": "Gaussian Process",
       "n_train_runs": 63,
+      "hidden": false,
       "loo_cv": {
         "RSM (polynomial)": {
           "R2": 0.3582,
@@ -253,6 +303,7 @@
       "unit": "–",
       "best_model": "Gaussian Process",
       "n_train_runs": 63,
+      "hidden": false,
       "loo_cv": {
         "RSM (polynomial)": {
           "R2": 0.3619,
@@ -292,136 +343,49 @@
         "MAE": 0.1742
       }
     },
-    "Ex_gain_W": {
-      "label": "Exergy gained by coolant",
-      "unit": "W",
-      "best_model": "Random Forest",
-      "n_train_runs": 31,
-      "loo_cv": {
-        "RSM (polynomial)": {
-          "R2": -1.5051,
-          "RMSE": 0.1372,
-          "MAE": 0.0945
-        },
-        "Gaussian Process": {
-          "R2": -0.1948,
-          "RMSE": 0.0948,
-          "MAE": 0.0718
-        },
-        "Random Forest": {
-          "R2": 0.2203,
-          "RMSE": 0.0766,
-          "MAE": 0.0521
-        },
-        "Gradient Boosting": {
-          "R2": -0.1146,
-          "RMSE": 0.0915,
-          "MAE": 0.0703
-        },
-        "Neural Network (ANN)": {
-          "R2": -0.4879,
-          "RMSE": 0.1058,
-          "MAE": 0.0775
-        }
-      },
-      "importance": {
-        "Fluid": 0.0166,
-        "Conc_pct_ww": 0.0892,
-        "Flow_lpm": 0.316,
-        "C_rate": 0.5782
-      },
-      "validation": {
-        "R2": -4.6733,
-        "RMSE": 0.0241,
-        "MAE": 0.0227
-      }
-    },
-    "Ex_dest_W": {
-      "label": "Exergy destruction",
-      "unit": "W",
+    "dP_kPa": {
+      "label": "Pressure drop across channel",
+      "unit": "kPa",
       "best_model": "Gaussian Process",
-      "n_train_runs": 31,
+      "n_train_runs": 63,
+      "hidden": true,
       "loo_cv": {
         "RSM (polynomial)": {
-          "R2": 0.9501,
-          "RMSE": 0.3767,
-          "MAE": 0.2945
+          "R2": 0.9994,
+          "RMSE": 0.3061,
+          "MAE": 0.1796
         },
         "Gaussian Process": {
-          "R2": 0.9751,
-          "RMSE": 0.2662,
-          "MAE": 0.1955
+          "R2": 0.9998,
+          "RMSE": 0.1928,
+          "MAE": 0.1306
         },
         "Random Forest": {
-          "R2": 0.9676,
-          "RMSE": 0.3037,
-          "MAE": 0.2238
+          "R2": 0.9971,
+          "RMSE": 0.6597,
+          "MAE": 0.4331
         },
         "Gradient Boosting": {
-          "R2": 0.9542,
-          "RMSE": 0.361,
-          "MAE": 0.2504
+          "R2": 0.9985,
+          "RMSE": 0.4801,
+          "MAE": 0.3069
         },
         "Neural Network (ANN)": {
-          "R2": 0.9312,
-          "RMSE": 0.4425,
-          "MAE": 0.3358
+          "R2": 0.9995,
+          "RMSE": 0.2666,
+          "MAE": 0.1973
         }
       },
       "importance": {
         "Fluid": 0.0,
-        "Conc_pct_ww": 0.0011,
-        "Flow_lpm": 0.0509,
-        "C_rate": 0.948
+        "Conc_pct_ww": 0.0067,
+        "Flow_lpm": 0.9933,
+        "C_rate": 0.0
       },
       "validation": {
-        "R2": -16.5084,
-        "RMSE": 0.8981,
-        "MAE": 0.8721
-      }
-    },
-    "eta_II_pct": {
-      "label": "Exergy (second-law) efficiency",
-      "unit": "%",
-      "best_model": "Random Forest",
-      "n_train_runs": 31,
-      "loo_cv": {
-        "RSM (polynomial)": {
-          "R2": -0.9923,
-          "RMSE": 3.1293,
-          "MAE": 2.3389
-        },
-        "Gaussian Process": {
-          "R2": -0.1611,
-          "RMSE": 2.389,
-          "MAE": 1.8544
-        },
-        "Random Forest": {
-          "R2": 0.3235,
-          "RMSE": 1.8235,
-          "MAE": 1.3962
-        },
-        "Gradient Boosting": {
-          "R2": -0.1295,
-          "RMSE": 2.3562,
-          "MAE": 1.8048
-        },
-        "Neural Network (ANN)": {
-          "R2": 0.0067,
-          "RMSE": 2.2096,
-          "MAE": 1.6714
-        }
-      },
-      "importance": {
-        "Fluid": 0.03,
-        "Conc_pct_ww": 0.1056,
-        "Flow_lpm": 0.187,
-        "C_rate": 0.6775
-      },
-      "validation": {
-        "R2": -2.2963,
-        "RMSE": 2.6861,
-        "MAE": 2.3784
+        "R2": 0.9996,
+        "RMSE": 0.1519,
+        "MAE": 0.1176
       }
     }
   },
@@ -520,6 +484,75 @@
         "R2": 0.0292,
         "RMSE": 0.3874,
         "MAE": 0.2988
+      }
+    }
+  },
+  "exergy_derived": {
+    "method": "Calculated with exergy.exergy_from_predictions from the leave-one-run-out predictions of dT_coolant_C, Tcell_avg_rise_C, dP_kPa (Q = m_dot*cp*dT), with T0 = ambient and T_in = ambient + inlet_offset_C (as on the website). Compared with measured exergy on runs where it exists.",
+    "inlet_offset_C": 0.351,
+    "outputs": {
+      "Ex_gain_W": {
+        "label": "Exergy gained by coolant",
+        "unit": "W",
+        "loo_cv": {
+          "R2": 0.4019,
+          "RMSE": 0.067,
+          "MAE": 0.0483,
+          "n_runs": 31
+        },
+        "loo_cv_with_measured_T_in": {
+          "R2": 0.9502,
+          "RMSE": 0.0193,
+          "MAE": 0.0138
+        },
+        "validation": {
+          "R2": -0.5208,
+          "RMSE": 0.0125,
+          "MAE": 0.0092,
+          "n_runs": 3
+        }
+      },
+      "Ex_dest_W": {
+        "label": "Exergy destruction",
+        "unit": "W",
+        "loo_cv": {
+          "R2": 0.9749,
+          "RMSE": 0.2675,
+          "MAE": 0.1937,
+          "n_runs": 31
+        },
+        "loo_cv_with_measured_T_in": {
+          "R2": 0.9699,
+          "RMSE": 0.2928,
+          "MAE": 0.2082
+        },
+        "validation": {
+          "R2": -0.1033,
+          "RMSE": 0.2212,
+          "MAE": 0.1876,
+          "n_runs": 3
+        }
+      },
+      "eta_II_pct": {
+        "label": "Exergy (second-law) efficiency",
+        "unit": "%",
+        "loo_cv": {
+          "R2": 0.449,
+          "RMSE": 1.6457,
+          "MAE": 1.2549,
+          "n_runs": 31
+        },
+        "loo_cv_with_measured_T_in": {
+          "R2": 0.9938,
+          "RMSE": 0.1746,
+          "MAE": 0.1279
+        },
+        "validation": {
+          "R2": -0.0524,
+          "RMSE": 1.5177,
+          "MAE": 1.168,
+          "n_runs": 3
+        }
       }
     }
   }

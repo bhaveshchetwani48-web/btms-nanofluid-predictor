@@ -1,72 +1,72 @@
 69 runs marked Done, 0 skipped (Planned/Discard).
 [WARN] R01: coolant temperature rise only 0.07 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R01: exergy outputs left blank — coolant temperature rise 0.07 °C is below 0.3 °C.
+[WARN] R01: measured exergy left blank — coolant temperature rise 0.07 °C is below 0.3 °C.
 [WARN] R02: coolant temperature rise only 0.08 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R02: exergy outputs left blank — coolant temperature rise 0.08 °C is below 0.3 °C.
+[WARN] R02: measured exergy left blank — coolant temperature rise 0.08 °C is below 0.3 °C.
 [WARN] R03: coolant temperature rise only 0.23 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R03: exergy outputs left blank — coolant temperature rise 0.23 °C is below 0.3 °C.
+[WARN] R03: measured exergy left blank — coolant temperature rise 0.23 °C is below 0.3 °C.
 [WARN] R04: coolant temperature rise only 0.28 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R04: exergy outputs left blank — coolant temperature rise 0.28 °C is below 0.3 °C.
+[WARN] R04: measured exergy left blank — coolant temperature rise 0.28 °C is below 0.3 °C.
 [WARN] R08: coolant temperature rise only 0.17 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R08: exergy outputs left blank — coolant temperature rise 0.17 °C is below 0.3 °C.
+[WARN] R08: measured exergy left blank — coolant temperature rise 0.17 °C is below 0.3 °C.
 [WARN] R10: coolant temperature rise only 0.24 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R10: exergy outputs left blank — coolant temperature rise 0.24 °C is below 0.3 °C.
+[WARN] R10: measured exergy left blank — coolant temperature rise 0.24 °C is below 0.3 °C.
 [WARN] R13: coolant temperature rise only 0.06 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R13: exergy outputs left blank — coolant temperature rise 0.06 °C is below 0.3 °C.
+[WARN] R13: measured exergy left blank — coolant temperature rise 0.06 °C is below 0.3 °C.
 [WARN] R14: coolant temperature rise only 0.18 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R14: exergy outputs left blank — coolant temperature rise 0.18 °C is below 0.3 °C.
+[WARN] R14: measured exergy left blank — coolant temperature rise 0.18 °C is below 0.3 °C.
 [WARN] R15: coolant temperature rise only 0.13 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R15: exergy outputs left blank — coolant temperature rise 0.13 °C is below 0.3 °C.
+[WARN] R15: measured exergy left blank — coolant temperature rise 0.13 °C is below 0.3 °C.
 [WARN] R16: coolant temperature rise only 0.29 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R16: exergy outputs left blank — coolant temperature rise 0.29 °C is below 0.3 °C.
+[WARN] R16: measured exergy left blank — coolant temperature rise 0.29 °C is below 0.3 °C.
 [WARN] R21: coolant temperature rise only 0.20 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R21: exergy outputs left blank — coolant temperature rise 0.20 °C is below 0.3 °C.
+[WARN] R21: measured exergy left blank — coolant temperature rise 0.20 °C is below 0.3 °C.
 [WARN] R23: coolant temperature rise only 0.04 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R23: exergy outputs left blank — coolant temperature rise 0.04 °C is below 0.3 °C.
+[WARN] R23: measured exergy left blank — coolant temperature rise 0.04 °C is below 0.3 °C.
 [WARN] R25: coolant temperature rise only 0.30 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R25: exergy outputs left blank — coolant temperature rise 0.30 °C is below 0.3 °C.
+[WARN] R25: measured exergy left blank — coolant temperature rise 0.30 °C is below 0.3 °C.
 [WARN] R26: coolant temperature rise only 0.14 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R26: exergy outputs left blank — coolant temperature rise 0.14 °C is below 0.3 °C.
+[WARN] R26: measured exergy left blank — coolant temperature rise 0.14 °C is below 0.3 °C.
 [WARN] R27: coolant temperature rise only 0.06 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R27: exergy outputs left blank — coolant temperature rise 0.06 °C is below 0.3 °C.
+[WARN] R27: measured exergy left blank — coolant temperature rise 0.06 °C is below 0.3 °C.
 [WARN] R29: coolant temperature rise only 0.21 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R29: exergy outputs left blank — coolant temperature rise 0.21 °C is below 0.3 °C.
+[WARN] R29: measured exergy left blank — coolant temperature rise 0.21 °C is below 0.3 °C.
 [WARN] R32: coolant temperature rise only 0.08 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R32: exergy outputs left blank — coolant temperature rise 0.08 °C is below 0.3 °C.
+[WARN] R32: measured exergy left blank — coolant temperature rise 0.08 °C is below 0.3 °C.
 [WARN] R34: coolant temperature rise only 0.09 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R34: exergy outputs left blank — coolant temperature rise 0.09 °C is below 0.3 °C.
+[WARN] R34: measured exergy left blank — coolant temperature rise 0.09 °C is below 0.3 °C.
 [WARN] R35: coolant temperature rise only 0.15 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R35: exergy outputs left blank — coolant temperature rise 0.15 °C is below 0.3 °C.
+[WARN] R35: measured exergy left blank — coolant temperature rise 0.15 °C is below 0.3 °C.
 [WARN] R40: coolant temperature rise only 0.19 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R40: exergy outputs left blank — coolant temperature rise 0.19 °C is below 0.3 °C.
+[WARN] R40: measured exergy left blank — coolant temperature rise 0.19 °C is below 0.3 °C.
 [WARN] R42: coolant temperature rise only 0.04 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R42: exergy outputs left blank — coolant temperature rise 0.04 °C is below 0.3 °C.
+[WARN] R42: measured exergy left blank — coolant temperature rise 0.04 °C is below 0.3 °C.
 [WARN] R43: coolant temperature rise only 0.16 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R43: exergy outputs left blank — coolant temperature rise 0.16 °C is below 0.3 °C.
+[WARN] R43: measured exergy left blank — coolant temperature rise 0.16 °C is below 0.3 °C.
 [WARN] R45: coolant temperature rise only 0.10 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R45: exergy outputs left blank — coolant temperature rise 0.10 °C is below 0.3 °C.
+[WARN] R45: measured exergy left blank — coolant temperature rise 0.10 °C is below 0.3 °C.
 [WARN] R47: coolant temperature rise only 0.07 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R47: exergy outputs left blank — coolant temperature rise 0.07 °C is below 0.3 °C.
+[WARN] R47: measured exergy left blank — coolant temperature rise 0.07 °C is below 0.3 °C.
 [WARN] R49: coolant temperature rise only 0.21 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R49: exergy outputs left blank — coolant temperature rise 0.21 °C is below 0.3 °C.
+[WARN] R49: measured exergy left blank — coolant temperature rise 0.21 °C is below 0.3 °C.
 [WARN] R51: coolant temperature rise only 0.11 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R51: exergy outputs left blank — coolant temperature rise 0.11 °C is below 0.3 °C.
+[WARN] R51: measured exergy left blank — coolant temperature rise 0.11 °C is below 0.3 °C.
 [WARN] R53: coolant temperature rise only 0.14 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R53: exergy outputs left blank — coolant temperature rise 0.14 °C is below 0.3 °C.
+[WARN] R53: measured exergy left blank — coolant temperature rise 0.14 °C is below 0.3 °C.
 [WARN] R56: coolant temperature rise only 0.15 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R56: exergy outputs left blank — coolant temperature rise 0.15 °C is below 0.3 °C.
+[WARN] R56: measured exergy left blank — coolant temperature rise 0.15 °C is below 0.3 °C.
 [WARN] R57: coolant temperature rise only 0.09 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R57: exergy outputs left blank — coolant temperature rise 0.09 °C is below 0.3 °C.
+[WARN] R57: measured exergy left blank — coolant temperature rise 0.09 °C is below 0.3 °C.
 [WARN] R59: coolant temperature rise only 0.17 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R59: exergy outputs left blank — coolant temperature rise 0.17 °C is below 0.3 °C.
+[WARN] R59: measured exergy left blank — coolant temperature rise 0.17 °C is below 0.3 °C.
 [WARN] R61: coolant temperature rise only 0.06 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R61: exergy outputs left blank — coolant temperature rise 0.06 °C is below 0.3 °C.
+[WARN] R61: measured exergy left blank — coolant temperature rise 0.06 °C is below 0.3 °C.
 [WARN] R62: coolant temperature rise only 0.29 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R62: exergy outputs left blank — coolant temperature rise 0.29 °C is below 0.3 °C.
+[WARN] R62: measured exergy left blank — coolant temperature rise 0.29 °C is below 0.3 °C.
 [WARN] R65: coolant temperature rise only 0.25 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R65: exergy outputs left blank — coolant temperature rise 0.25 °C is below 0.3 °C.
+[WARN] R65: measured exergy left blank — coolant temperature rise 0.25 °C is below 0.3 °C.
 [WARN] R67: coolant temperature rise only 0.24 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R67: exergy outputs left blank — coolant temperature rise 0.24 °C is below 0.3 °C.
+[WARN] R67: measured exergy left blank — coolant temperature rise 0.24 °C is below 0.3 °C.
 [WARN] R69: coolant temperature rise only 0.22 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R69: exergy outputs left blank — coolant temperature rise 0.22 °C is below 0.3 °C.
+[WARN] R69: measured exergy left blank — coolant temperature rise 0.22 °C is below 0.3 °C.
 Processed 69 runs, 1068 time-series rows. Data type: DEMO (synthetic)

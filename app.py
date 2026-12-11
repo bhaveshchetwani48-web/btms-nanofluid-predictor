@@ -16,6 +16,7 @@ from plotly.subplots import make_subplots
 import streamlit as st
 
 import config as C
+from exergy import EXERGY_OUTPUTS, exergy_from_predictions
 
 st.set_page_config(page_title="BTMS Nanofluid Predictor", page_icon="🔋", layout="wide")
 
@@ -24,10 +25,13 @@ INK, MUTED, GRID, COOL, HEAT = "#15232D", "#5A6B75", "#DFE5E9", "#0E7C86", "#D94
 T_LIMIT = 45.0   # usual upper operating limit for Li-ion cells, °C
 FLUID_NAMES = {"Water": "Water (base fluid)", "CuO": "CuO nanofluid", "Al2O3": "Alumina (Al₂O₃) nanofluid"}
 INPUTS = ["Fluid", "Conc_pct_ww", "Flow_lpm", "C_rate"]
-SHORT = {"Tmax_rise_C": "Max temp rise", "dT_cell_max_C": "Module ΔT", "dT_coolant_C": "Coolant temp rise",
+SHORT = {"Tmax_rise_C": "Max temp rise", "Tcell_avg_rise_C": "Avg cell temp rise", "dT_cell_max_C": "Module ΔT", "dT_coolant_C": "Coolant temp rise",
          "Q_W": "Heat-transfer rate", "h_W_m2K": "Heat-transfer coeff. h", "Nu": "Nusselt number",
          "Ex_gain_W": "Exergy gained by coolant", "Ex_dest_W": "Exergy destruction",
          "eta_II_pct": "Exergy efficiency"}
+EXERGY_SOURCE = "Calculated from predicted Q, ΔT and cell temperature"
+# columns of run_summary.csv that must not appear on the site (pressure drop / pumping power)
+HIDDEN_RUN_COLS = ["dP_kPa", "Pump_W", "f_darcy"]
 
 
 # ---------------------------------------------------------------------------
@@ -55,23 +59,43 @@ RUNS = load_csv(os.path.join(C.PROCESSED_DIR, "run_summary.csv"))
 TS = load_csv(os.path.join(C.PROCESSED_DIR, "timeseries.csv"))
 LOO = load_csv(os.path.join(C.MODELS_DIR, "loo_predictions.csv"))
 VAL = load_csv(os.path.join(C.MODELS_DIR, "validation_predictions.csv"))
+EXD = load_csv(os.path.join(C.MODELS_DIR, "exergy_derived.csv"))
 RANGES = METRICS["input_ranges"]
+VISIBLE = {t: e for t, e in METRICS["summary"].items() if not e.get("hidden")}   # never show hidden targets
+EX_METRICS = METRICS.get("exergy_derived", {}).get("outputs", {})
+INLET_OFFSET = METRICS.get("exergy_derived", {}).get("inlet_offset_C", 0.0)   # measured mean T_in − ambient
+EX_READY = all(t in SUMMARY_MODELS for t in ["dT_coolant_C", "Tcell_avg_rise_C", "dP_kPa"])
 
 
 def rmse(target):
+    if target in EXERGY_OUTPUTS:
+        return (EX_METRICS.get(target, {}).get("loo_cv") or {}).get("RMSE", float("nan"))
     e = METRICS["summary"][target]
     return e["loo_cv"][e["best_model"]]["RMSE"]
 
 
-def predict(fluid, conc, flow, c_rate):
+def exergy_from(p, fluid, conc, flow, amb):
+    """Exergy for one setting from predicted outputs (same function train.py validates)."""
+    if not EX_READY:
+        return {}
+    return exergy_from_predictions(fluid, conc, flow, amb, p["dT_coolant_C"], p["Tcell_avg_rise_C"],
+                                   p["dP_kPa"], INLET_OFFSET)
+
+
+def predict(fluid, conc, flow, c_rate, amb):
     X = pd.DataFrame([[fluid, conc, flow, c_rate]], columns=INPUTS)
-    return {t: float(m.predict(X)[0]) for t, m in SUMMARY_MODELS.items()}
+    p = {t: float(m.predict(X)[0]) for t, m in SUMMARY_MODELS.items()}
+    return {**p, **exergy_from(p, fluid, conc, flow, amb)}
 
 
-def predict_many(df):
+def predict_many(df, amb):
     out = df.copy()
     for t, m in SUMMARY_MODELS.items():
         out[t] = m.predict(df[INPUTS])
+    if EX_READY:
+        ex = pd.DataFrame([exergy_from(r, r["Fluid"], r["Conc_pct_ww"], r["Flow_lpm"], amb)
+                           for _, r in out.iterrows()], index=out.index)
+        out = pd.concat([out, ex], axis=1)
     return out
 
 
@@ -97,23 +121,6 @@ def range_warnings(fluid, conc, flow, c_rate):
         if not lo - 1e-6 <= conc <= hi + 1e-6:
             w.append(f"concentration {conc}% (tested {lo:g}–{hi:g}%)")
     return w
-
-
-def exergy_c_range():
-    """C-rates of the runs that have exergy values (runs with a tiny coolant rise are left blank)."""
-    if not len(RUNS) or "Ex_dest_W" not in RUNS:
-        return None
-    r = RUNS[(RUNS["Purpose"] == "Train") & RUNS["Ex_dest_W"].notna()]
-    return (float(r["C_rate"].min()), float(r["C_rate"].max())) if len(r) else None
-
-
-def exergy_note(c):
-    """Warning text when exergy at this C-rate is extrapolated, else ''."""
-    rng = exergy_c_range()
-    if rng and not rng[0] - 1e-6 <= c <= rng[1] + 1e-6:
-        return (f"Exergy values at {c:g}C are extrapolated: only runs at {rng[0]:g}–{rng[1]:g}C had a coolant "
-                "temperature rise large enough (≥ 0.3 °C) to calculate exergy.")
-    return ""
 
 
 # ---------------------------------------------------------------------------
@@ -214,12 +221,25 @@ def other_conc(f):
     return float(np.mean(RANGES["Conc_pct_ww"].get(f, [10, 10])))
 
 
-FMT = {"Tmax_rise_C": "{:.1f}", "dT_cell_max_C": "{:.2f}", "dT_coolant_C": "{:.2f}", "Q_W": "{:.1f}",
+FMT = {"Tmax_rise_C": "{:.1f}", "Tcell_avg_rise_C": "{:.1f}", "dT_cell_max_C": "{:.2f}", "dT_coolant_C": "{:.2f}", "Q_W": "{:.1f}",
        "h_W_m2K": "{:.0f}", "Nu": "{:.2f}", "Ex_gain_W": "{:.3f}", "Ex_dest_W": "{:.2f}", "eta_II_pct": "{:.1f}"}
 
 
+def fmt(t, v):
+    """Format a value with the output's number format; '–' when it could not be calculated."""
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return "–"
+    return FMT.get(t, "{:.3g}").format(v) if np.isfinite(v) else "–"
+
+
+def label_of(t):
+    return EXERGY_OUTPUTS[t][0] if t in EXERGY_OUTPUTS else METRICS["summary"][t]["label"]
+
+
 def unit_of(t):
-    u = METRICS["summary"][t]["unit"]
+    u = EXERGY_OUTPUTS[t][1] if t in EXERGY_OUTPUTS else METRICS["summary"][t]["unit"]
     return "" if u == "–" else u
 
 
@@ -241,8 +261,8 @@ with st.sidebar:
     ambient = st.number_input("Ambient temperature (°C)", 15.0, 45.0, 30.0, 0.5)
 
 warn = range_warnings(fluid, conc, flow, c_rate)
-pred = predict(fluid, conc, flow, c_rate)
-base = predict(C.BASE_FLUID, 0.0, flow, c_rate)
+pred = predict(fluid, conc, flow, c_rate, ambient)
+base = predict(C.BASE_FLUID, 0.0, flow, c_rate, ambient)
 
 # ---------------------------------------------------------------------------
 # Header
@@ -264,8 +284,6 @@ tab_pred, tab_curve, tab_opt, tab_perf, tab_data, tab_about = st.tabs(
 with tab_pred:
     if warn:
         st.error("Outside the tested range: " + "; ".join(warn) + ". Predictions here are not reliable.")
-    if exergy_note(c_rate):
-        st.info(exergy_note(c_rate))
 
     html(f'<div class="condition">{FLUID_NAMES.get(fluid, fluid)}'
          + (f", {conc:g}% w/w" if conc else "")
@@ -305,18 +323,21 @@ Typical model error ±{rmse('Tmax_rise_C'):.1f} °C.</div>
             rows = ""
             for t in ["dT_cell_max_C", "dT_coolant_C", "Ex_dest_W", "eta_II_pct"]:
                 if t in pred:
-                    rows += (f'<div class="row"><span>{SHORT[t]}</span><span class="v">{FMT[t].format(pred[t])} '
-                             f'{unit_of(t)}</span><span class="d flat">±{FMT[t].format(rmse(t))}</span></div>')
+                    rows += (f'<div class="row"><span>{SHORT[t]}</span><span class="v">{fmt(t, pred[t])} '
+                             f'{unit_of(t)}</span><span class="d flat">±{fmt(t, rmse(t))}</span></div>')
             html(f'<div class="panel"><h4>Key readings</h4>{rows}'
                  '<div class="verdict">Pick CuO or Al₂O₃ in the sidebar to compare a nanofluid against water.</div></div>')
         else:
             def delta_row(label, t, lower_is_better, pct, diff_unit=None):
                 v, b = pred[t], base[t]
-                diff = (v / b - 1) * 100 if pct else v - b
-                better = (diff < 0) == lower_is_better
-                cls = "flat" if abs(diff) < (0.5 if pct else 0.05) else ("better" if better else "worse")
-                d = f"{diff:+.1f}%" if pct else f"{diff:+.2f} {diff_unit or unit_of(t)}"
-                return (f'<div class="row"><span>{label}</span><span class="v">{FMT[t].format(v)} {unit_of(t)}</span>'
+                diff = (v / b - 1) * 100 if pct and b else v - b
+                if not np.isfinite(diff):
+                    cls, d = "flat", "–"
+                else:
+                    better = (diff < 0) == lower_is_better
+                    cls = "flat" if abs(diff) < (0.5 if pct else 0.05) else ("better" if better else "worse")
+                    d = f"{diff:+.1f}%" if pct else f"{diff:+.2f} {diff_unit or unit_of(t)}"
+                return (f'<div class="row"><span>{label}</span><span class="v">{fmt(t, v)} {unit_of(t)}</span>'
                         f'<span class="d {cls}">{d} vs water</span></div>')
             rows = delta_row("Max temperature rise", "Tmax_rise_C", True, False)
             rows += delta_row("Module ΔT", "dT_cell_max_C", True, False) if "dT_cell_max_C" in pred else ""
@@ -329,16 +350,18 @@ Typical model error ±{rmse('Tmax_rise_C'):.1f} °C.</div>
     section("Every predicted output",
             "Typical error is the cross-validated RMSE: how far off the model usually is on a run it has not seen.")
     body = ""
-    for t, e in METRICS["summary"].items():
-        val = pred[t]
-        body += (f"<tr><td>{e['label']}</td><td class='num val'>{FMT.get(t, '{:.3g}').format(val)} {unit_of(t)}</td>"
-                 f"<td class='num'>±{FMT.get(t, '{:.3g}').format(rmse(t))}</td><td>{e['best_model']}</td></tr>")
+    out_rows = [(t, e["best_model"]) for t, e in VISIBLE.items()]
+    out_rows += [(t, EXERGY_SOURCE) for t in EXERGY_OUTPUTS if t in pred]
+    for t, used in out_rows:
+        err = fmt(t, rmse(t))
+        body += (f"<tr><td>{label_of(t)}</td><td class='num val'>{fmt(t, pred[t])} {unit_of(t)}</td>"
+                 f"<td class='num'>{'±' + err if err != '–' else err}</td><td>{used}</td></tr>")
     html(f"<table class='outputs'><tr><th>Output</th><th class='num'>Prediction</th><th class='num'>Typical error</th>"
          f"<th>Model used</th></tr>{body}</table>")
 
     section("All three coolants at this flow rate and C-rate",
             "Nanofluids use the concentration chosen in the sidebar, or the middle of their tested range when water is selected.")
-    comp = pd.DataFrame([{"Coolant": f, "Conc": other_conc(f), **predict(f, other_conc(f), flow, c_rate)} for f in C.FLUIDS])
+    comp = pd.DataFrame([{"Coolant": f, "Conc": other_conc(f), **predict(f, other_conc(f), flow, c_rate, ambient)} for f in C.FLUIDS])
     show = [t for t in ["Tmax_rise_C", "dT_cell_max_C", "Nu", "eta_II_pct"] if t in comp]
     fig = make_subplots(rows=1, cols=len(show), horizontal_spacing=0.07,
                         subplot_titles=[f"{SHORT[t]}" + (f" ({unit_of(t)})" if unit_of(t) else "") for t in show])
@@ -346,7 +369,7 @@ Typical model error ±{rmse('Tmax_rise_C'):.1f} °C.</div>
     for i, t in enumerate(show, start=1):
         fig.add_bar(x=names, y=comp[t], marker_color=[FLUID_COLORS.get(f) for f in comp["Coolant"]],
                     showlegend=False, row=1, col=i, width=0.6,
-                    text=[FMT[t].format(v) for v in comp[t]], textposition="outside", cliponaxis=False)
+                    text=[fmt(t, v) for v in comp[t]], textposition="outside", cliponaxis=False)
     fig.update_annotations(font_size=13, font_color=MUTED)
     fig.update_yaxes(showticklabels=False, showgrid=False)
     fig.update_layout(height=330, margin=dict(t=50, b=10))
@@ -409,9 +432,7 @@ with tab_opt:
         for cc in concs:
             for q in np.arange(flo, fhi + 1e-9, 0.1):
                 grid.append({"Fluid": f, "Conc_pct_ww": round(cc, 2), "Flow_lpm": round(q, 2), "C_rate": oc})
-    if exergy_note(oc):
-        st.info(exergy_note(oc))
-    G = predict_many(pd.DataFrame(grid))
+    G = predict_many(pd.DataFrame(grid), ambient)
     G["Tmax_C"] = ambient + G["Tmax_rise_C"]
     ok = G["Tmax_C"] <= limit
     if "dT_cell_max_C" in G:
@@ -428,8 +449,8 @@ with tab_opt:
 <div class="row"><span>Flow rate</span><span class="v">{best['Flow_lpm']:g} L/min</span><span></span></div>
 <div class="row"><span>Peak battery temperature</span><span class="v">{best['Tmax_C']:.1f} °C</span><span></span></div>
 <div class="row"><span>Module ΔT</span><span class="v">{best['dT_cell_max_C']:.2f} °C</span><span></span></div>
-{f'<div class="row"><span>Exergy destruction</span><span class="v">{best["Ex_dest_W"]:.2f} W</span><span></span></div>' if "Ex_dest_W" in best else ""}
-{f'<div class="row"><span>Exergy efficiency</span><span class="v">{best["eta_II_pct"]:.1f} %</span><span></span></div>' if "eta_II_pct" in best else ""}
+{f'<div class="row"><span>Exergy destruction</span><span class="v">{fmt("Ex_dest_W", best["Ex_dest_W"])} W</span><span></span></div>' if "Ex_dest_W" in best else ""}
+{f'<div class="row"><span>Exergy efficiency</span><span class="v">{fmt("eta_II_pct", best["eta_II_pct"])} %</span><span></span></div>' if "eta_II_pct" in best else ""}
 </div>
 """)
     else:
@@ -467,7 +488,7 @@ with tab_perf:
             "train on every run but one, predict the one left out, and repeat for every run. The most accurate type "
             "was kept. Validation runs were never used in training, so they are a blind test at in-between settings.")
     rows = []
-    for t, e in METRICS["summary"].items():
+    for t, e in VISIBLE.items():
         bm = e["best_model"]
         rows.append({"Output": e["label"], "Unit": e["unit"], "Best model": bm,
                      "CV R²": e["loo_cv"][bm]["R2"], "CV RMSE": e["loo_cv"][bm]["RMSE"],
@@ -475,7 +496,7 @@ with tab_perf:
                      "Validation RMSE": (e.get("validation") or {}).get("RMSE")})
     st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
-    tsel = st.selectbox("Look at one output in detail", list(METRICS["summary"].keys()),
+    tsel = st.selectbox("Look at one output in detail", list(VISIBLE),
                         format_func=lambda t: METRICS["summary"][t]["label"])
     e = METRICS["summary"][tsel]
     left, right = st.columns(2, gap="large")
@@ -508,6 +529,46 @@ with tab_perf:
     if len(vs):
         section("Validation runs (blind test)")
         st.dataframe(vs.drop(columns=["target"]).round(3), width="stretch", hide_index=True)
+    section("Exergy (calculated from predictions)",
+            "Exergy is not learned by its own model, because it amplifies thermocouple noise. It is calculated with "
+            "the second-law formulas from the predicted coolant temperature rise (which gives the heat-transfer rate), "
+            "average cell temperature and the friction losses in the channel. The coolant is taken to enter "
+            f"{INLET_OFFSET:.2f} °C above room temperature, the average measured in the training runs. Here those "
+            "cross-validated predictions are compared with the exergy measured in each run (runs with a coolant "
+            "rise below 0.3 °C have no measured exergy).")
+    if EX_METRICS and len(EXD):
+        st.dataframe(pd.DataFrame([{"Output": e["label"], "Unit": e["unit"],
+                                    "Runs compared": (e.get("loo_cv") or {}).get("n_runs"),
+                                    "CV R²": (e.get("loo_cv") or {}).get("R2"),
+                                    "CV RMSE": (e.get("loo_cv") or {}).get("RMSE"),
+                                    "Validation R²": (e.get("validation") or {}).get("R2"),
+                                    "Validation RMSE": (e.get("validation") or {}).get("RMSE")}
+                                   for e in EX_METRICS.values()]), width="stretch", hide_index=True)
+        ex_ts = list(EX_METRICS)
+        fig = make_subplots(rows=1, cols=len(ex_ts), horizontal_spacing=0.08,
+                            subplot_titles=[f"{SHORT[t]} ({unit_of(t)})" for t in ex_ts])
+        for i, t in enumerate(ex_ts, start=1):
+            d = EXD.dropna(subset=[f"{t}_measured", f"{t}_derived"])
+            if not len(d):
+                continue
+            lo_, hi_ = float(d[[f"{t}_measured", f"{t}_derived"]].min().min()), float(d[[f"{t}_measured", f"{t}_derived"]].max().max())
+            fig.add_scatter(x=[lo_, hi_], y=[lo_, hi_], mode="lines", line=dict(dash="dash", color="#9AA7B0", width=1.5),
+                            name="Perfect prediction", showlegend=i == 1, row=1, col=i)
+            for purpose, colr, sym, size in [("Train", COOL, "circle", 8), ("Validation", HEAT, "diamond", 11)]:
+                g = d[d["Purpose"] == purpose]
+                fig.add_scatter(x=g[f"{t}_measured"], y=g[f"{t}_derived"], mode="markers",
+                                name="Training runs (cross-validated)" if purpose == "Train" else "Validation runs (blind)",
+                                marker=dict(color=colr, size=size, symbol=sym, opacity=0.85), showlegend=i == 1,
+                                customdata=g[["Run_ID"]], hovertemplate="%{customdata[0]}: measured %{x:.3g}, "
+                                                                        "calculated %{y:.3g}<extra></extra>",
+                                row=1, col=i)
+            fig.update_xaxes(title_text="Measured", row=1, col=i)
+        fig.update_yaxes(title_text="Calculated from predictions", row=1, col=1)
+        fig.update_annotations(font_size=13, font_color=MUTED)
+        fig.update_layout(height=380, margin=dict(t=70))
+        st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+    else:
+        st.info("No exergy comparison yet. Run train.py to create it.")
     section("Temperature-curve models", "Cross-validated by run, so no run is in training and testing at once.")
     st.dataframe(pd.DataFrame([{"Output": e["label"], "Best model": e["best_model"],
                                 "CV R²": e["cv_groupkfold"][e["best_model"]]["R2"],
@@ -524,19 +585,22 @@ with tab_data:
         st.info("No processed data yet. Run process_data.py on the filled Excel sheet.")
     else:
         a, b = st.columns(2)
-        ysel = a.selectbox("Output", list(METRICS["summary"]), format_func=lambda t: METRICS["summary"][t]["label"], key="ex_y")
+        runs_shown = RUNS.drop(columns=[c_ for c_ in HIDDEN_RUN_COLS if c_ in RUNS])
+        y_opts = list(VISIBLE) + [t for t in EXERGY_OUTPUTS if t in runs_shown]
+        ysel = a.selectbox("Output", y_opts, key="ex_y",
+                           format_func=lambda t: label_of(t) + (" (measured)" if t in EXERGY_OUTPUTS else ""))
         xsel = b.selectbox("Plot against", ["Flow_lpm", "Conc_pct_ww", "C_rate"], key="ex_x",
                            format_func={"Flow_lpm": "Flow rate (L/min)", "Conc_pct_ww": "Concentration (% w/w)",
                                         "C_rate": "C-rate"}.get)
-        fig = px.scatter(RUNS, x=xsel, y=ysel, color="Fluid", symbol="Purpose",
+        fig = px.scatter(runs_shown, x=xsel, y=ysel, color="Fluid", symbol="Purpose",
                          facet_col="C_rate" if xsel != "C_rate" else None,
                          color_discrete_map=FLUID_COLORS, hover_data=["Run_ID", "Conc_pct_ww", "Flow_lpm"], height=420)
         fig.update_traces(marker=dict(size=9, opacity=0.85))
         fig.for_each_annotation(lambda an: an.update(text=an.text.replace("C_rate=", "C-rate "), font_color=MUTED))
         fig.update_layout(margin=dict(t=60))
         st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
-        st.dataframe(RUNS, width="stretch", hide_index=True)
-        st.download_button("Download run summary (CSV)", RUNS.to_csv(index=False), "btms_run_summary.csv", "text/csv")
+        st.dataframe(runs_shown, width="stretch", hide_index=True)
+        st.download_button("Download run summary (CSV)", runs_shown.to_csv(index=False), "btms_run_summary.csv", "text/csv")
 
 # ---------------------------------------------------------------------------
 # About
@@ -554,11 +618,14 @@ battery thermal management system (BTMS) for electric vehicles.
 **Department:** Mechanical Engineering, Dayalbagh Educational Institute, Agra
 
 ### How the predictions work
-Each measured run is reduced to its key outputs: peak temperature rise, temperature spread, coolant temperature
-rise, heat-transfer rate, h, Nu, and the exergy gained by the coolant, exergy destruction and second-law
-(exergy) efficiency. Five model types (second-order response
+Each measured run is reduced to its key outputs: peak and average cell temperature rise, temperature spread,
+coolant temperature rise, heat-transfer rate, h and Nu. Five model types (second-order response
 surface, Gaussian process, random forest, gradient boosting and a small neural network) are compared with
 leave-one-run-out cross-validation, and the most accurate one is kept for each output.
+
+Exergy gained by the coolant, exergy destruction and second-law (exergy) efficiency are not learned directly.
+They are calculated with the second-law formulas from the predicted outputs, taking room temperature as the
+dead state and the coolant inlet as {INLET_OFFSET:.2f} °C above room temperature (the average measured in the runs).
 """)
     with right:
         st.markdown(f"""
