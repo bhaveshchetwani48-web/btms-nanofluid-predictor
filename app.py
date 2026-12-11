@@ -16,18 +16,22 @@ from plotly.subplots import make_subplots
 import streamlit as st
 
 import config as C
-from properties import correlation_props
+from exergy import EXERGY_OUTPUTS, exergy_from_predictions
 
 st.set_page_config(page_title="BTMS Nanofluid Predictor", page_icon="🔋", layout="wide")
 
-FLUID_COLORS = {"Water": "#2F78C4", "CuO": "#B5652A", "SiO2": "#5E9E6E"}
+FLUID_COLORS = {"Water": "#2F78C4", "CuO": "#B5652A", "Al2O3": "#5E9E6E"}
 INK, MUTED, GRID, COOL, HEAT = "#15232D", "#5A6B75", "#DFE5E9", "#0E7C86", "#D9472B"
 T_LIMIT = 45.0   # usual upper operating limit for Li-ion cells, °C
-FLUID_NAMES = {"Water": "Water (base fluid)", "CuO": "CuO nanofluid", "SiO2": "Fused silica (SiO₂) nanofluid"}
+FLUID_NAMES = {"Water": "Water (base fluid)", "CuO": "CuO nanofluid", "Al2O3": "Alumina (Al₂O₃) nanofluid"}
 INPUTS = ["Fluid", "Conc_pct_ww", "Flow_lpm", "C_rate"]
-SHORT = {"Tmax_rise_C": "Max temp rise", "dT_cell_max_C": "Module ΔT", "dT_coolant_C": "Coolant temp rise",
+SHORT = {"Tmax_rise_C": "Max temp rise", "Tcell_avg_rise_C": "Avg cell temp rise", "dT_cell_max_C": "Module ΔT", "dT_coolant_C": "Coolant temp rise",
          "Q_W": "Heat-transfer rate", "h_W_m2K": "Heat-transfer coeff. h", "Nu": "Nusselt number",
-         "dP_kPa": "Pressure drop", "Pump_W": "Pumping power"}
+         "Ex_gain_W": "Exergy gained by coolant", "Ex_dest_W": "Exergy destruction",
+         "eta_II_pct": "Exergy efficiency"}
+EXERGY_SOURCE = "Calculated from predicted Q, ΔT and cell temperature"
+# columns of run_summary.csv that must not appear on the site (pressure drop / pumping power)
+HIDDEN_RUN_COLS = ["dP_kPa", "Pump_W", "f_darcy"]
 
 
 # ---------------------------------------------------------------------------
@@ -55,24 +59,43 @@ RUNS = load_csv(os.path.join(C.PROCESSED_DIR, "run_summary.csv"))
 TS = load_csv(os.path.join(C.PROCESSED_DIR, "timeseries.csv"))
 LOO = load_csv(os.path.join(C.MODELS_DIR, "loo_predictions.csv"))
 VAL = load_csv(os.path.join(C.MODELS_DIR, "validation_predictions.csv"))
+EXD = load_csv(os.path.join(C.MODELS_DIR, "exergy_derived.csv"))
 RANGES = METRICS["input_ranges"]
-IS_DEMO = METRICS.get("data_type") == "DEMO"
+VISIBLE = {t: e for t, e in METRICS["summary"].items() if not e.get("hidden")}   # never show hidden targets
+EX_METRICS = METRICS.get("exergy_derived", {}).get("outputs", {})
+INLET_OFFSET = METRICS.get("exergy_derived", {}).get("inlet_offset_C", 0.0)   # measured mean T_in − ambient
+EX_READY = all(t in SUMMARY_MODELS for t in ["dT_coolant_C", "Tcell_avg_rise_C", "dP_kPa"])
 
 
 def rmse(target):
+    if target in EXERGY_OUTPUTS:
+        return (EX_METRICS.get(target, {}).get("loo_cv") or {}).get("RMSE", float("nan"))
     e = METRICS["summary"][target]
     return e["loo_cv"][e["best_model"]]["RMSE"]
 
 
-def predict(fluid, conc, flow, c_rate):
+def exergy_from(p, fluid, conc, flow, amb):
+    """Exergy for one setting from predicted outputs (same function train.py validates)."""
+    if not EX_READY:
+        return {}
+    return exergy_from_predictions(fluid, conc, flow, amb, p["dT_coolant_C"], p["Tcell_avg_rise_C"],
+                                   p["dP_kPa"], INLET_OFFSET)
+
+
+def predict(fluid, conc, flow, c_rate, amb):
     X = pd.DataFrame([[fluid, conc, flow, c_rate]], columns=INPUTS)
-    return {t: float(m.predict(X)[0]) for t, m in SUMMARY_MODELS.items()}
+    p = {t: float(m.predict(X)[0]) for t, m in SUMMARY_MODELS.items()}
+    return {**p, **exergy_from(p, fluid, conc, flow, amb)}
 
 
-def predict_many(df):
+def predict_many(df, amb):
     out = df.copy()
     for t, m in SUMMARY_MODELS.items():
         out[t] = m.predict(df[INPUTS])
+    if EX_READY:
+        ex = pd.DataFrame([exergy_from(r, r["Fluid"], r["Conc_pct_ww"], r["Flow_lpm"], amb)
+                           for _, r in out.iterrows()], index=out.index)
+        out = pd.concat([out, ex], axis=1)
     return out
 
 
@@ -100,19 +123,6 @@ def range_warnings(fluid, conc, flow, c_rate):
     return w
 
 
-def pec(pred, base, fluid, conc):
-    """Performance evaluation criterion vs base fluid at the same flow rate:
-    PEC = (Nu/Nu0) / (f/f0)^(1/3), with f/f0 = (ΔP/ΔP0)(ρ0/ρ) at equal velocity. >1 = worth it."""
-    try:
-        rho = correlation_props(fluid, conc)["rho"]
-        rho0 = C.BASE_FLUID_PROPS["rho"]
-        f_ratio = (pred["dP_kPa"] / base["dP_kPa"]) * (rho0 / rho)
-        return (pred["Nu"] / base["Nu"]) / f_ratio ** (1 / 3)
-    except (KeyError, ZeroDivisionError):
-        return None
-
-
-
 # ---------------------------------------------------------------------------
 # Look and feel
 # ---------------------------------------------------------------------------
@@ -136,13 +146,10 @@ h1, h2, h3 {letter-spacing: -0.01em;}
 .stTabs [data-baseweb="tab"] {padding: 0.6rem 0; font-weight: 500;}
 [data-testid="stSidebar"] h2 {font-size: 1.05rem; margin-top: 0.4rem;}
 
-.app-head {display: flex; align-items: flex-end; justify-content: space-between; gap: 2rem;
-  flex-wrap: wrap; margin-bottom: 1.2rem;}
+.app-head {margin-bottom: 1.2rem;}
 .app-head h1 {font-family: 'IBM Plex Sans Condensed', sans-serif; font-weight: 600; font-size: 2.1rem;
   line-height: 1.1; margin: 0; padding: 0;}
-.app-head p {color: #5A6B75; margin: 0.35rem 0 0; max-width: 62ch; font-size: 0.95rem;}
-.demo-tag {border: 1px solid #E0A33A; background: #FFF6E3; color: #7A4F05; border-radius: 0.4rem;
-  padding: 0.45rem 0.75rem; font-size: 0.85rem; max-width: 34ch;}
+.app-head p {color: #5A6B75; margin: 0.35rem 0 0; font-size: 0.95rem;}
 
 .condition {font-size: 1.05rem; color: #15232D; margin: 0.4rem 0 1rem;}
 .condition span {color: #5A6B75;}
@@ -214,12 +221,25 @@ def other_conc(f):
     return float(np.mean(RANGES["Conc_pct_ww"].get(f, [10, 10])))
 
 
-FMT = {"Tmax_rise_C": "{:.1f}", "dT_cell_max_C": "{:.2f}", "dT_coolant_C": "{:.2f}", "Q_W": "{:.1f}",
-       "h_W_m2K": "{:.0f}", "Nu": "{:.2f}", "dP_kPa": "{:.2f}", "Pump_W": "{:.3f}"}
+FMT = {"Tmax_rise_C": "{:.1f}", "Tcell_avg_rise_C": "{:.1f}", "dT_cell_max_C": "{:.2f}", "dT_coolant_C": "{:.2f}", "Q_W": "{:.1f}",
+       "h_W_m2K": "{:.0f}", "Nu": "{:.2f}", "Ex_gain_W": "{:.3f}", "Ex_dest_W": "{:.2f}", "eta_II_pct": "{:.1f}"}
+
+
+def fmt(t, v):
+    """Format a value with the output's number format; '–' when it could not be calculated."""
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return "–"
+    return FMT.get(t, "{:.3g}").format(v) if np.isfinite(v) else "–"
+
+
+def label_of(t):
+    return EXERGY_OUTPUTS[t][0] if t in EXERGY_OUTPUTS else METRICS["summary"][t]["label"]
 
 
 def unit_of(t):
-    u = METRICS["summary"][t]["unit"]
+    u = EXERGY_OUTPUTS[t][1] if t in EXERGY_OUTPUTS else METRICS["summary"][t]["unit"]
     return "" if u == "–" else u
 
 
@@ -239,32 +259,24 @@ with st.sidebar:
     clo, chi = RANGES["C_rate"]
     c_rate = st.slider("Battery discharge C-rate", float(clo), float(chi), 1.0, 0.05)
     ambient = st.number_input("Ambient temperature (°C)", 15.0, 45.0, 30.0, 0.5)
-    st.divider()
-    st.caption(f"Models trained on {METRICS['n_train_runs']} runs of "
-               f"{'synthetic demo' if IS_DEMO else 'measured'} data on {METRICS['trained_at']}.")
 
 warn = range_warnings(fluid, conc, flow, c_rate)
-pred = predict(fluid, conc, flow, c_rate)
-base = predict(C.BASE_FLUID, 0.0, flow, c_rate)
+pred = predict(fluid, conc, flow, c_rate, ambient)
+base = predict(C.BASE_FLUID, 0.0, flow, c_rate, ambient)
 
 # ---------------------------------------------------------------------------
 # Header
 # ---------------------------------------------------------------------------
-demo = ('<div class="demo-tag"><b>Demo data.</b> These models are trained on synthetic numbers, '
-        'not lab measurements, so the predictions only show how the tool works.</div>') if IS_DEMO else ""
-html(f"""
+html("""
 <div class="app-head">
-<div>
 <h1>BTMS Nanofluid Predictor</h1>
 <p>Predicts how a serpentine-channel liquid cooling plate keeps a Li-ion battery module cool with water,
-CuO or fused silica (SiO₂) nanofluid. Set the operating condition in the sidebar.</p>
-</div>
-{demo}
+CuO or alumina (Al₂O₃) nanofluid. Set the operating condition in the sidebar.</p>
 </div>
 """)
 
 tab_pred, tab_curve, tab_opt, tab_perf, tab_data, tab_about = st.tabs(
-    ["Predict", "Temperature curve", "Best setting", "Model accuracy", "Experimental data", "About"])
+    ["Predict", "Temperature curve", "Best setting by exergy", "Model accuracy", "Experimental data", "About"])
 
 # ---------------------------------------------------------------------------
 # Predict
@@ -309,55 +321,55 @@ Typical model error ±{rmse('Tmax_rise_C'):.1f} °C.</div>
     with right:
         if fluid == C.BASE_FLUID:
             rows = ""
-            for t in ["dT_cell_max_C", "dT_coolant_C", "dP_kPa", "Pump_W"]:
+            for t in ["dT_cell_max_C", "dT_coolant_C", "Ex_dest_W", "eta_II_pct"]:
                 if t in pred:
-                    rows += (f'<div class="row"><span>{SHORT[t]}</span><span class="v">{FMT[t].format(pred[t])} '
-                             f'{unit_of(t)}</span><span class="d flat">±{FMT[t].format(rmse(t))}</span></div>')
+                    rows += (f'<div class="row"><span>{SHORT[t]}</span><span class="v">{fmt(t, pred[t])} '
+                             f'{unit_of(t)}</span><span class="d flat">±{fmt(t, rmse(t))}</span></div>')
             html(f'<div class="panel"><h4>Key readings</h4>{rows}'
-                 '<div class="verdict">Pick CuO or SiO₂ in the sidebar to compare a nanofluid against water.</div></div>')
+                 '<div class="verdict">Pick CuO or Al₂O₃ in the sidebar to compare a nanofluid against water.</div></div>')
         else:
-            def delta_row(label, t, lower_is_better, pct):
+            def delta_row(label, t, lower_is_better, pct, diff_unit=None):
                 v, b = pred[t], base[t]
-                diff = (v / b - 1) * 100 if pct else v - b
-                better = (diff < 0) == lower_is_better
-                cls = "flat" if abs(diff) < (0.5 if pct else 0.05) else ("better" if better else "worse")
-                d = f"{diff:+.1f}%" if pct else f"{diff:+.2f} {unit_of(t)}"
-                return (f'<div class="row"><span>{label}</span><span class="v">{FMT[t].format(v)} {unit_of(t)}</span>'
+                diff = (v / b - 1) * 100 if pct and b else v - b
+                if not np.isfinite(diff):
+                    cls, d = "flat", "–"
+                else:
+                    better = (diff < 0) == lower_is_better
+                    cls = "flat" if abs(diff) < (0.5 if pct else 0.05) else ("better" if better else "worse")
+                    d = f"{diff:+.1f}%" if pct else f"{diff:+.2f} {diff_unit or unit_of(t)}"
+                return (f'<div class="row"><span>{label}</span><span class="v">{fmt(t, v)} {unit_of(t)}</span>'
                         f'<span class="d {cls}">{d} vs water</span></div>')
             rows = delta_row("Max temperature rise", "Tmax_rise_C", True, False)
             rows += delta_row("Module ΔT", "dT_cell_max_C", True, False) if "dT_cell_max_C" in pred else ""
             rows += delta_row("Nusselt number", "Nu", False, True) if "Nu" in pred else ""
-            rows += delta_row("Pressure drop", "dP_kPa", True, True) if "dP_kPa" in pred else ""
-            p = pec(pred, base, fluid, conc)
-            verdict = ""
-            if p:
-                verdict = (f'<div class="verdict">Thermo-hydraulic performance (PEC) <b>{p:.3f}</b>. '
-                           + ("Above 1, so the heat-transfer gain outweighs the extra pumping."
-                              if p > 1 else "Below 1, so the extra pumping costs more than the heat-transfer gain.")
-                           + "</div>")
-            html(f'<div class="panel"><h4>Against plain water</h4>{rows}{verdict}</div>')
+            rows += delta_row("Exergy destruction", "Ex_dest_W", True, True) if "Ex_dest_W" in pred else ""
+            # efficiency is already a percentage, so compare it in percentage points
+            rows += delta_row("Exergy efficiency", "eta_II_pct", False, False, "pts") if "eta_II_pct" in pred else ""
+            html(f'<div class="panel"><h4>Against plain water</h4>{rows}</div>')
 
     section("Every predicted output",
             "Typical error is the cross-validated RMSE: how far off the model usually is on a run it has not seen.")
     body = ""
-    for t, e in METRICS["summary"].items():
-        val = pred[t]
-        body += (f"<tr><td>{e['label']}</td><td class='num val'>{FMT.get(t, '{:.3g}').format(val)} {unit_of(t)}</td>"
-                 f"<td class='num'>±{FMT.get(t, '{:.3g}').format(rmse(t))}</td><td>{e['best_model']}</td></tr>")
+    out_rows = [(t, e["best_model"]) for t, e in VISIBLE.items()]
+    out_rows += [(t, EXERGY_SOURCE) for t in EXERGY_OUTPUTS if t in pred]
+    for t, used in out_rows:
+        err = fmt(t, rmse(t))
+        body += (f"<tr><td>{label_of(t)}</td><td class='num val'>{fmt(t, pred[t])} {unit_of(t)}</td>"
+                 f"<td class='num'>{'±' + err if err != '–' else err}</td><td>{used}</td></tr>")
     html(f"<table class='outputs'><tr><th>Output</th><th class='num'>Prediction</th><th class='num'>Typical error</th>"
          f"<th>Model used</th></tr>{body}</table>")
 
     section("All three coolants at this flow rate and C-rate",
             "Nanofluids use the concentration chosen in the sidebar, or the middle of their tested range when water is selected.")
-    comp = pd.DataFrame([{"Coolant": f, "Conc": other_conc(f), **predict(f, other_conc(f), flow, c_rate)} for f in C.FLUIDS])
-    show = [t for t in ["Tmax_rise_C", "dT_cell_max_C", "Nu", "dP_kPa"] if t in comp]
+    comp = pd.DataFrame([{"Coolant": f, "Conc": other_conc(f), **predict(f, other_conc(f), flow, c_rate, ambient)} for f in C.FLUIDS])
+    show = [t for t in ["Tmax_rise_C", "dT_cell_max_C", "Nu", "eta_II_pct"] if t in comp]
     fig = make_subplots(rows=1, cols=len(show), horizontal_spacing=0.07,
                         subplot_titles=[f"{SHORT[t]}" + (f" ({unit_of(t)})" if unit_of(t) else "") for t in show])
     names = [fluid_label(f, c) for f, c in zip(comp["Coolant"], comp["Conc"])]
     for i, t in enumerate(show, start=1):
         fig.add_bar(x=names, y=comp[t], marker_color=[FLUID_COLORS.get(f) for f in comp["Coolant"]],
                     showlegend=False, row=1, col=i, width=0.6,
-                    text=[FMT[t].format(v) for v in comp[t]], textposition="outside", cliponaxis=False)
+                    text=[fmt(t, v) for v in comp[t]], textposition="outside", cliponaxis=False)
     fig.update_annotations(font_size=13, font_color=MUTED)
     fig.update_yaxes(showticklabels=False, showgrid=False)
     fig.update_layout(height=330, margin=dict(t=50, b=10))
@@ -406,9 +418,9 @@ with tab_curve:
 # Best setting finder
 # ---------------------------------------------------------------------------
 with tab_opt:
-    section("Cheapest safe cooling setting",
+    section("Best setting by exergy",
             "Searches every coolant, concentration and flow rate in the tested range, and picks the one that keeps "
-            "the battery within your limits with the least pumping power.")
+            "the battery within your limits with the lowest exergy destruction, so the least useful energy is lost.")
     a, b, c = st.columns(3)
     oc = a.slider("Battery C-rate", float(clo), float(chi), float(c_rate), 0.05, key="opt_c")
     limit = b.number_input("Max battery temperature (°C)", 25.0, 60.0, 40.0, 0.5)
@@ -420,13 +432,13 @@ with tab_opt:
         for cc in concs:
             for q in np.arange(flo, fhi + 1e-9, 0.1):
                 grid.append({"Fluid": f, "Conc_pct_ww": round(cc, 2), "Flow_lpm": round(q, 2), "C_rate": oc})
-    G = predict_many(pd.DataFrame(grid))
+    G = predict_many(pd.DataFrame(grid), ambient)
     G["Tmax_C"] = ambient + G["Tmax_rise_C"]
     ok = G["Tmax_C"] <= limit
     if "dT_cell_max_C" in G:
         ok &= G["dT_cell_max_C"] <= dlimit
     G["Meets limits"] = np.where(ok, "Meets limits", "Too hot")
-    feas = G[ok].sort_values("Pump_W" if "Pump_W" in G else "Flow_lpm")
+    feas = G[ok].sort_values("Ex_dest_W" if "Ex_dest_W" in G else "Flow_lpm")
     if len(feas):
         best = feas.iloc[0]
         html(f"""
@@ -436,31 +448,33 @@ with tab_opt:
 {f"at {best['Conc_pct_ww']:g}% w/w" if best['Conc_pct_ww'] else ""}</span><span></span></div>
 <div class="row"><span>Flow rate</span><span class="v">{best['Flow_lpm']:g} L/min</span><span></span></div>
 <div class="row"><span>Peak battery temperature</span><span class="v">{best['Tmax_C']:.1f} °C</span><span></span></div>
-{f'<div class="row"><span>Pumping power</span><span class="v">{best["Pump_W"]:.3f} W</span><span></span></div>' if "Pump_W" in best else ""}
+<div class="row"><span>Module ΔT</span><span class="v">{best['dT_cell_max_C']:.2f} °C</span><span></span></div>
+{f'<div class="row"><span>Exergy destruction</span><span class="v">{fmt("Ex_dest_W", best["Ex_dest_W"])} W</span><span></span></div>' if "Ex_dest_W" in best else ""}
+{f'<div class="row"><span>Exergy efficiency</span><span class="v">{fmt("eta_II_pct", best["eta_II_pct"])} %</span><span></span></div>' if "eta_II_pct" in best else ""}
 </div>
 """)
     else:
         st.error("No setting in the tested range meets these limits. Raise the limits or lower the C-rate.")
-    if "Pump_W" in G:
+    if "Ex_dest_W" in G:
         fig = go.Figure()
-        hover = "%{customdata[0]}<br>%{customdata[1]:g}% w/w, %{customdata[2]:g} L/min<br>%{y:.1f} °C, %{x:.3f} W<extra></extra>"
+        hover = "%{customdata[0]}<br>%{customdata[1]:g}% w/w, %{customdata[2]:g} L/min<br>%{y:.1f} °C, %{x:.2f} W<extra></extra>"
         bad = G[~ok]
-        fig.add_scatter(x=bad["Pump_W"], y=bad["Tmax_C"], mode="markers", name="Breaks a limit",
+        fig.add_scatter(x=bad["Ex_dest_W"], y=bad["Tmax_C"], mode="markers", name="Breaks a limit",
                         marker=dict(color="#B8C3CA", size=6, symbol="x-thin-open", line_width=1.5),
                         customdata=bad[["Fluid", "Conc_pct_ww", "Flow_lpm"]], hovertemplate=hover)
         for f in C.FLUIDS:
             g = G[ok & (G["Fluid"] == f)]
-            fig.add_scatter(x=g["Pump_W"], y=g["Tmax_C"], mode="markers", name=FLUID_NAMES.get(f, f),
+            fig.add_scatter(x=g["Ex_dest_W"], y=g["Tmax_C"], mode="markers", name=FLUID_NAMES.get(f, f),
                             marker=dict(color=FLUID_COLORS[f], size=7, opacity=0.85),
                             customdata=g[["Fluid", "Conc_pct_ww", "Flow_lpm"]], hovertemplate=hover)
-        fig.update_xaxes(type="log", title="Pumping power (W, log scale)")
+        fig.update_xaxes(title="Exergy destruction (W)")
         fig.update_yaxes(title="Peak battery temperature (°C)")
         fig.add_hline(y=limit, line_dash="dash", line_color=HEAT, line_width=1.5,
                       annotation_text="Your limit", annotation_font_color=HEAT, annotation_position="top left")
         fig.update_layout(height=430)
         st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
-        st.caption("Lower left is best: a cool battery for little pumping power.")
-    cols_show = [c_ for c_ in ["Fluid", "Conc_pct_ww", "Flow_lpm", "Tmax_C", "dT_cell_max_C", "Nu", "dP_kPa", "Pump_W"]
+        st.caption("Lower left is best: a cool battery with little exergy destroyed.")
+    cols_show = [c_ for c_ in ["Fluid", "Conc_pct_ww", "Flow_lpm", "Tmax_C", "dT_cell_max_C", "Ex_dest_W", "eta_II_pct", "Nu"]
                  if c_ in feas]
     section("Ten best settings that meet your limits")
     st.dataframe(feas[cols_show].head(10).round(3), width="stretch", hide_index=True)
@@ -474,7 +488,7 @@ with tab_perf:
             "train on every run but one, predict the one left out, and repeat for every run. The most accurate type "
             "was kept. Validation runs were never used in training, so they are a blind test at in-between settings.")
     rows = []
-    for t, e in METRICS["summary"].items():
+    for t, e in VISIBLE.items():
         bm = e["best_model"]
         rows.append({"Output": e["label"], "Unit": e["unit"], "Best model": bm,
                      "CV R²": e["loo_cv"][bm]["R2"], "CV RMSE": e["loo_cv"][bm]["RMSE"],
@@ -482,7 +496,7 @@ with tab_perf:
                      "Validation RMSE": (e.get("validation") or {}).get("RMSE")})
     st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
-    tsel = st.selectbox("Look at one output in detail", list(METRICS["summary"].keys()),
+    tsel = st.selectbox("Look at one output in detail", list(VISIBLE),
                         format_func=lambda t: METRICS["summary"][t]["label"])
     e = METRICS["summary"][tsel]
     left, right = st.columns(2, gap="large")
@@ -515,6 +529,46 @@ with tab_perf:
     if len(vs):
         section("Validation runs (blind test)")
         st.dataframe(vs.drop(columns=["target"]).round(3), width="stretch", hide_index=True)
+    section("Exergy (calculated from predictions)",
+            "Exergy is not learned by its own model, because it amplifies thermocouple noise. It is calculated with "
+            "the second-law formulas from the predicted coolant temperature rise (which gives the heat-transfer rate), "
+            "average cell temperature and the friction losses in the channel. The coolant is taken to enter "
+            f"{INLET_OFFSET:.2f} °C above room temperature, the average measured in the training runs. Here those "
+            "cross-validated predictions are compared with the exergy measured in each run (runs with a coolant "
+            "rise below 0.3 °C have no measured exergy).")
+    if EX_METRICS and len(EXD):
+        st.dataframe(pd.DataFrame([{"Output": e["label"], "Unit": e["unit"],
+                                    "Runs compared": (e.get("loo_cv") or {}).get("n_runs"),
+                                    "CV R²": (e.get("loo_cv") or {}).get("R2"),
+                                    "CV RMSE": (e.get("loo_cv") or {}).get("RMSE"),
+                                    "Validation R²": (e.get("validation") or {}).get("R2"),
+                                    "Validation RMSE": (e.get("validation") or {}).get("RMSE")}
+                                   for e in EX_METRICS.values()]), width="stretch", hide_index=True)
+        ex_ts = list(EX_METRICS)
+        fig = make_subplots(rows=1, cols=len(ex_ts), horizontal_spacing=0.08,
+                            subplot_titles=[f"{SHORT[t]} ({unit_of(t)})" for t in ex_ts])
+        for i, t in enumerate(ex_ts, start=1):
+            d = EXD.dropna(subset=[f"{t}_measured", f"{t}_derived"])
+            if not len(d):
+                continue
+            lo_, hi_ = float(d[[f"{t}_measured", f"{t}_derived"]].min().min()), float(d[[f"{t}_measured", f"{t}_derived"]].max().max())
+            fig.add_scatter(x=[lo_, hi_], y=[lo_, hi_], mode="lines", line=dict(dash="dash", color="#9AA7B0", width=1.5),
+                            name="Perfect prediction", showlegend=i == 1, row=1, col=i)
+            for purpose, colr, sym, size in [("Train", COOL, "circle", 8), ("Validation", HEAT, "diamond", 11)]:
+                g = d[d["Purpose"] == purpose]
+                fig.add_scatter(x=g[f"{t}_measured"], y=g[f"{t}_derived"], mode="markers",
+                                name="Training runs (cross-validated)" if purpose == "Train" else "Validation runs (blind)",
+                                marker=dict(color=colr, size=size, symbol=sym, opacity=0.85), showlegend=i == 1,
+                                customdata=g[["Run_ID"]], hovertemplate="%{customdata[0]}: measured %{x:.3g}, "
+                                                                        "calculated %{y:.3g}<extra></extra>",
+                                row=1, col=i)
+            fig.update_xaxes(title_text="Measured", row=1, col=i)
+        fig.update_yaxes(title_text="Calculated from predictions", row=1, col=1)
+        fig.update_annotations(font_size=13, font_color=MUTED)
+        fig.update_layout(height=380, margin=dict(t=70))
+        st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+    else:
+        st.info("No exergy comparison yet. Run train.py to create it.")
     section("Temperature-curve models", "Cross-validated by run, so no run is in training and testing at once.")
     st.dataframe(pd.DataFrame([{"Output": e["label"], "Best model": e["best_model"],
                                 "CV R²": e["cv_groupkfold"][e["best_model"]]["R2"],
@@ -531,19 +585,22 @@ with tab_data:
         st.info("No processed data yet. Run process_data.py on the filled Excel sheet.")
     else:
         a, b = st.columns(2)
-        ysel = a.selectbox("Output", list(METRICS["summary"]), format_func=lambda t: METRICS["summary"][t]["label"], key="ex_y")
+        runs_shown = RUNS.drop(columns=[c_ for c_ in HIDDEN_RUN_COLS if c_ in RUNS])
+        y_opts = list(VISIBLE) + [t for t in EXERGY_OUTPUTS if t in runs_shown]
+        ysel = a.selectbox("Output", y_opts, key="ex_y",
+                           format_func=lambda t: label_of(t) + (" (measured)" if t in EXERGY_OUTPUTS else ""))
         xsel = b.selectbox("Plot against", ["Flow_lpm", "Conc_pct_ww", "C_rate"], key="ex_x",
                            format_func={"Flow_lpm": "Flow rate (L/min)", "Conc_pct_ww": "Concentration (% w/w)",
                                         "C_rate": "C-rate"}.get)
-        fig = px.scatter(RUNS, x=xsel, y=ysel, color="Fluid", symbol="Purpose",
+        fig = px.scatter(runs_shown, x=xsel, y=ysel, color="Fluid", symbol="Purpose",
                          facet_col="C_rate" if xsel != "C_rate" else None,
                          color_discrete_map=FLUID_COLORS, hover_data=["Run_ID", "Conc_pct_ww", "Flow_lpm"], height=420)
         fig.update_traces(marker=dict(size=9, opacity=0.85))
         fig.for_each_annotation(lambda an: an.update(text=an.text.replace("C_rate=", "C-rate "), font_color=MUTED))
         fig.update_layout(margin=dict(t=60))
         st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
-        st.dataframe(RUNS, width="stretch", hide_index=True)
-        st.download_button("Download run summary (CSV)", RUNS.to_csv(index=False), "btms_run_summary.csv", "text/csv")
+        st.dataframe(runs_shown, width="stretch", hide_index=True)
+        st.download_button("Download run summary (CSV)", runs_shown.to_csv(index=False), "btms_run_summary.csv", "text/csv")
 
 # ---------------------------------------------------------------------------
 # About
@@ -553,7 +610,7 @@ with tab_about:
     with left:
         st.markdown(f"""
 ### About this project
-Comparative study of CuO and fused silica (SiO₂) nanofluids for liquid cooling in a serpentine-channel
+Comparative study of CuO and alumina (Al₂O₃) nanofluids for liquid cooling in a serpentine-channel
 battery thermal management system (BTMS) for electric vehicles.
 
 **Team:** Bhavesh Chetwani and Chirag Gupta
@@ -561,15 +618,19 @@ battery thermal management system (BTMS) for electric vehicles.
 **Department:** Mechanical Engineering, Dayalbagh Educational Institute, Agra
 
 ### How the predictions work
-Each measured run is reduced to its key outputs: peak temperature rise, temperature spread, coolant temperature
-rise, heat-transfer rate, h, Nu, pressure drop and pumping power. Five model types (second-order response
+Each measured run is reduced to its key outputs: peak and average cell temperature rise, temperature spread,
+coolant temperature rise, heat-transfer rate, h and Nu. Five model types (second-order response
 surface, Gaussian process, random forest, gradient boosting and a small neural network) are compared with
 leave-one-run-out cross-validation, and the most accurate one is kept for each output.
+
+Exergy gained by the coolant, exergy destruction and second-law (exergy) efficiency are not learned directly.
+They are calculated with the second-law formulas from the predicted outputs, taking room temperature as the
+dead state and the coolant inlet as {INLET_OFFSET:.2f} °C above room temperature (the average measured in the runs).
 """)
     with right:
         st.markdown(f"""
 ### Tested range
-- Coolants: {C.BASE_FLUID}, CuO and SiO₂
+- Coolants: {C.BASE_FLUID}, CuO and Al₂O₃
 - Concentrations: {", ".join(f"{c:g}" for c in C.CONCENTRATIONS_PCT_WW)}% w/w
 - Flow rates: {", ".join(f"{q:g}" for q in C.FLOW_RATES_LPM)} L/min
 - C-rates: {", ".join(f"{c:g}" for c in C.C_RATES)}

@@ -126,7 +126,7 @@ def write_workbook(run_log, readings, props, path, demo=False):
     ws.title = "How_to_fill"
     lines = [
         ("BTMS nanofluid experiment — data recording sheet", True),
-        ("Serpentine-channel liquid cooling | CuO vs fused silica (SiO2) nanofluids", False),
+        ("Serpentine-channel liquid cooling | CuO vs alumina (Al2O3) nanofluids", False),
         ("", False),
     ]
     if demo:

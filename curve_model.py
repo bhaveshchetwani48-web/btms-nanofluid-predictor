@@ -49,7 +49,7 @@ def fit_params(t, y, t_end, end_term=True):
 
 
 class CurveParamGPR(BaseEstimator, RegressorMixin):
-    def __init__(self, fluids=("Water", "CuO", "SiO2"), end_term=True):
+    def __init__(self, fluids=("Water", "CuO", "Al2O3"), end_term=True):
         self.fluids = fluids
         self.end_term = end_term
 

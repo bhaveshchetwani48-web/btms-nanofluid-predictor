@@ -4,7 +4,7 @@ process_data.py — turns the filled Excel sheet into clean ML datasets.
     python process_data.py data/BTMS_experiment_data.xlsx
 
 Outputs (in processed/):
-  run_summary.csv   one row per run  : inputs + Tmax, ΔT, coolant rise, Q, h, Nu, ΔP, pumping power ...
+  run_summary.csv   one row per run  : inputs + Tmax, ΔT, coolant rise, Q, h, Nu, exergy, ΔP, pumping power ...
   timeseries.csv    one row per reading: inputs + time + cell temperatures (for temperature-curve model)
   qc_report.txt     problems found in the data (read this every time!)
 
@@ -15,9 +15,18 @@ Formulas used (quasi-steady window = last STEADY_WINDOW_FRACTION of each run):
   h    = Q / (A · (T_cell,avg − T_bulk))         (W/m2K)  apparent / overall coefficient
   Nu   = h · D_h / k_nf
   Re   = ρ_nf · u · D_h / μ_nf ,   u = V̇ / A_cross
-  ΔP   = P_in − P_out                            (kPa)
-  W_p  = V̇ · ΔP                                  (W)      pumping power
-  f    = 2 · ΔP · D_h / (ρ_nf · u² · L)          Darcy friction factor
+  T_s  = mean of all cell thermocouples          (°C)     Tcell_avg_rise_C = T_s − ambient
+  ΔP   = P_in − P_out, mean over the run         (kPa)    modelled (hidden on the website) for exergy
+  W_p  = V̇ · ΔP                                  (W)      pumping power (reference only)
+  f    = 2 · ΔP · D_h / (ρ_nf · u² · L)          Darcy friction factor (reference only)
+
+MEASURED exergy (Ex_gain_W, Ex_dest_W, eta_II_pct) — formulas in exergy.py, with
+T0 = run's ambient, the measured T_in, T_out and T_s from the steady window, and the run's ΔP.
+These are kept in run_summary.csv for COMPARISON only; they are not model targets. The website
+calculates exergy from the predicted Q, coolant rise, cell temperature and ΔP instead (see train.py).
+A measured value is left blank (NaN) when the coolant temperature rise is below 0.3 °C
+(thermocouple noise dominates), when Ex_Q ≤ 0 (cells not above ambient), or when pressure
+readings are missing. Each case is listed in qc_report.txt.
 """
 import os
 import sys
@@ -26,20 +35,22 @@ import numpy as np
 import pandas as pd
 
 import config as C
+from exergy import compute_exergy, exergy_of_heat
 from properties import fluid_props
 
 INPUT_COLS = ["Fluid", "Conc_pct_ww", "Flow_lpm", "C_rate"]
 TARGETS = {
     # column               : (label for website, unit)
     "Tmax_rise_C":        ("Max battery temperature rise above ambient", "°C"),
+    "Tcell_avg_rise_C":   ("Average cell temperature rise above ambient", "°C"),
     "dT_cell_max_C":      ("Max temperature difference across module (ΔT)", "°C"),
     "dT_coolant_C":       ("Coolant temperature rise (T_out − T_in)", "°C"),
     "Q_W":                ("Heat-transfer rate to coolant", "W"),
     "h_W_m2K":            ("Convective heat-transfer coefficient", "W/m²K"),
     "Nu":                 ("Nusselt number", "–"),
-    "dP_kPa":             ("Pressure drop across channel", "kPa"),
-    "Pump_W":             ("Pumping power", "W"),
+    "dP_kPa":             ("Pressure drop across channel", "kPa"),   # hidden on the website (train.py)
 }
+MIN_COOLANT_RISE_C = 0.3   # below this, T_out − T_in is within thermocouple noise
 
 
 def load_excel(path):
@@ -130,6 +141,23 @@ def process(path):
         if pd.isna(dp):
             qc.append(f"[WARN] {rid}: no pressure readings.")
 
+        # MEASURED exergy (comparison only) — formulas live in exergy.py
+        t_s = win["T_cell_avg"].mean()
+        ex_q = exergy_of_heat(q, ambient, t_s)
+        ex = {"Ex_gain_W": np.nan, "Ex_dest_W": np.nan, "eta_II_pct": np.nan}
+        ex_reasons = []
+        if not dT_cool >= MIN_COOLANT_RISE_C:
+            ex_reasons.append(f"coolant temperature rise {dT_cool:.2f} °C is below {MIN_COOLANT_RISE_C} °C")
+        if not ex_q > 0:
+            ex_reasons.append(f"Ex_Q = {ex_q:.3g} W is not positive (cells not above ambient)")
+        if pd.isna(dp):
+            ex_reasons.append("pressure readings missing")
+        if ex_reasons:
+            for why in ex_reasons:
+                qc.append(f"[WARN] {rid}: measured exergy left blank — {why}.")
+        else:
+            ex = compute_exergy(fluid, conc, flow, ambient, t_in, dT_cool, t_s, q, dp, measured_props)
+
         tmax = r["T_cell_max"].max()
         summary_rows.append({
             "Run_ID": rid, "Purpose": run["Purpose"],
@@ -137,12 +165,17 @@ def process(path):
             "Ambient_C": round(ambient, 2), "Duration_min": t_end,
             "Tmax_C": round(tmax, 2),
             "Tmax_rise_C": round(tmax - ambient, 3),
+            "Tcell_avg_rise_C": round(t_s - ambient, 3),
+            "T_in_C": round(t_in, 3),
             "dT_cell_max_C": round(r["dT_cell"].max(), 3),
             "dT_coolant_C": round(dT_cool, 3),
             "Q_W": round(q, 2),
             "h_W_m2K": round(h, 1) if pd.notna(h) else np.nan,
             "Nu": round(nu, 2) if pd.notna(nu) else np.nan,
             "Re": round(re, 0),
+            "Ex_gain_W": round(ex["Ex_gain_W"], 5) if pd.notna(ex["Ex_gain_W"]) else np.nan,
+            "Ex_dest_W": round(ex["Ex_dest_W"], 5) if pd.notna(ex["Ex_dest_W"]) else np.nan,
+            "eta_II_pct": round(ex["eta_II_pct"], 3) if pd.notna(ex["eta_II_pct"]) else np.nan,
             "dP_kPa": round(dp, 3) if pd.notna(dp) else np.nan,
             "Pump_W": round(pump, 4) if pd.notna(pump) else np.nan,
             "f_darcy": round(f, 5) if pd.notna(f) else np.nan,
