@@ -29,8 +29,8 @@
 [WARN] R26: measured exergy left blank — coolant temperature rise 0.14 °C is below 0.3 °C.
 [WARN] R27: coolant temperature rise only 0.06 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
 [WARN] R27: measured exergy left blank — coolant temperature rise 0.06 °C is below 0.3 °C.
-[WARN] R29: coolant temperature rise only 0.21 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R29: measured exergy left blank — coolant temperature rise 0.21 °C is below 0.3 °C.
+[WARN] R29: coolant temperature rise only 0.20 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R29: measured exergy left blank — coolant temperature rise 0.20 °C is below 0.3 °C.
 [WARN] R32: coolant temperature rise only 0.08 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
 [WARN] R32: measured exergy left blank — coolant temperature rise 0.08 °C is below 0.3 °C.
 [WARN] R34: coolant temperature rise only 0.09 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
@@ -65,8 +65,8 @@
 [WARN] R62: measured exergy left blank — coolant temperature rise 0.29 °C is below 0.3 °C.
 [WARN] R65: coolant temperature rise only 0.25 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
 [WARN] R65: measured exergy left blank — coolant temperature rise 0.25 °C is below 0.3 °C.
-[WARN] R67: coolant temperature rise only 0.24 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
-[WARN] R67: measured exergy left blank — coolant temperature rise 0.24 °C is below 0.3 °C.
+[WARN] R67: coolant temperature rise only 0.23 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
+[WARN] R67: measured exergy left blank — coolant temperature rise 0.23 °C is below 0.3 °C.
 [WARN] R69: coolant temperature rise only 0.22 °C — close to thermocouple accuracy, so Q/h/Nu for this run are unreliable.
 [WARN] R69: measured exergy left blank — coolant temperature rise 0.22 °C is below 0.3 °C.
 Processed 69 runs, 1068 time-series rows. Data type: DEMO (synthetic)

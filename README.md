@@ -112,10 +112,10 @@ The website updates by itself in about a minute.
 
 ## 7. ⚠️ Read before starting the experiments
 
-1. **Concentration 5–15 % w/w is very high.** Most published nanofluid BTMS studies stay in the low single
-   digits or below. At these loadings CuO tends to settle quickly, viscosity rises a lot, and particles can block
-   mini-channels or wear the pump. Confirm with Dr. Rajesh Kumar. Changing the levels only needs an edit to
-   `CONCENTRATIONS_PCT_WW` in `config.py` and `python make_template.py`.
+1. **Concentrations are 0.5, 1.0 and 1.5 % w/w**, the usual range in published nanofluid BTMS studies. That is
+   only about 0.1–0.4 % by volume, so expect a modest improvement over water (a few to ~10 %), not a dramatic one.
+   Check stability before every run (see 5). Changing the levels only needs an edit to `CONCENTRATIONS_PCT_WW` in
+   `config.py` and `python make_template.py`.
 2. **Coolant temperature rise will be tiny.** At 1–3 L/min water carries heat away so fast that T_out − T_in may be
    only 0.05–0.5 °C. Ordinary K-type thermocouples are only accurate to about ±0.5–1 °C, so **Q, h and Nu
    calculated from them would be mostly noise.** (The demo data shows this: the h and Nu models score much lower.)
@@ -159,5 +159,6 @@ The website updates by itself in about a minute.
   its own model. Coolant inlet = room temperature + the mean measured inlet offset. Accuracy: those leave-one-run-out predictions vs. measured exergy (`metrics.json` →
   `exergy_derived`; website → *Model accuracy*).
 - **Optimisation:** grid search over the trained model to find the setting with the lowest exergy destruction
-  that keeps T_max and ΔT under chosen limits (website → *Best setting by exergy*).
+  that keeps T_max and ΔT under chosen limits (website → *Best setting by exergy*; the default T_max limit is
+  the 50 °C battery limit shown on the Predict tab).
 - **Limitations:** valid only inside the tested range and for this setup.

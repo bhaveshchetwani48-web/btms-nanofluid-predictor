@@ -22,7 +22,7 @@ st.set_page_config(page_title="BTMS Nanofluid Predictor", page_icon="🔋", layo
 
 FLUID_COLORS = {"Water": "#2F78C4", "CuO": "#B5652A", "Al2O3": "#5E9E6E"}
 INK, MUTED, GRID, COOL, HEAT = "#15232D", "#5A6B75", "#DFE5E9", "#0E7C86", "#D9472B"
-T_LIMIT = 45.0   # usual upper operating limit for Li-ion cells, °C
+T_LIMIT = 50.0   # upper battery temperature limit used on the site, °C
 FLUID_NAMES = {"Water": "Water (base fluid)", "CuO": "CuO nanofluid", "Al2O3": "Alumina (Al₂O₃) nanofluid"}
 INPUTS = ["Fluid", "Conc_pct_ww", "Flow_lpm", "C_rate"]
 SHORT = {"Tmax_rise_C": "Max temp rise", "Tcell_avg_rise_C": "Avg cell temp rise", "dT_cell_max_C": "Module ΔT", "dT_coolant_C": "Coolant temp rise",
@@ -218,7 +218,7 @@ def other_conc(f):
         return 0.0
     if fluid != C.BASE_FLUID:
         return conc
-    return float(np.mean(RANGES["Conc_pct_ww"].get(f, [10, 10])))
+    return float(np.mean(RANGES["Conc_pct_ww"].get(f, [min(C.CONCENTRATIONS_PCT_WW), max(C.CONCENTRATIONS_PCT_WW)])))
 
 
 FMT = {"Tmax_rise_C": "{:.1f}", "Tcell_avg_rise_C": "{:.1f}", "dT_cell_max_C": "{:.2f}", "dT_coolant_C": "{:.2f}", "Q_W": "{:.1f}",
@@ -253,7 +253,7 @@ with st.sidebar:
         conc = 0.0
     else:
         lo, hi = RANGES["Conc_pct_ww"].get(fluid, [min(C.CONCENTRATIONS_PCT_WW), max(C.CONCENTRATIONS_PCT_WW)])
-        conc = st.slider("Nanoparticle concentration (% w/w)", float(lo), float(hi), float((lo + hi) / 2), 0.5)
+        conc = st.slider("Nanoparticle concentration (% w/w)", float(lo), float(hi), float(round((lo + hi) / 2, 1)), 0.1)
     flo, fhi = RANGES["Flow_lpm"]
     flow = st.slider("Coolant flow rate (L/min)", round(flo, 1), round(fhi, 1), 2.0, 0.1)
     clo, chi = RANGES["C_rate"]
@@ -291,7 +291,7 @@ with tab_pred:
 
     tmax_abs = ambient + pred["Tmax_rise_C"]
     lo_t = min(20.0, ambient - 2)
-    hi_t = max(55.0, tmax_abs + 3)
+    hi_t = max(T_LIMIT + 5, tmax_abs + 3)   # keep the limit mark off the edge
     pos = lambda v: max(0.0, min(100.0, (v - lo_t) / (hi_t - lo_t) * 100))
     stops = ", ".join(f"{col} {pos(t):.1f}%" for t, col in
                       [(lo_t, "#2F78C4"), (35, "#58B3B0"), (40, "#E9C46A"), (T_LIMIT, "#E07A3F"), (hi_t, HEAT)])
@@ -423,12 +423,12 @@ with tab_opt:
             "the battery within your limits with the lowest exergy destruction, so the least useful energy is lost.")
     a, b, c = st.columns(3)
     oc = a.slider("Battery C-rate", float(clo), float(chi), float(c_rate), 0.05, key="opt_c")
-    limit = b.number_input("Max battery temperature (°C)", 25.0, 60.0, 40.0, 0.5)
+    limit = b.number_input("Max battery temperature (°C)", 25.0, 60.0, T_LIMIT, 0.5)
     dlimit = c.number_input("Max temperature spread across module (°C)", 0.5, 15.0, 5.0, 0.5)
     grid = []
     for f in C.FLUIDS:
         concs = [0.0] if f == C.BASE_FLUID else list(np.arange(RANGES["Conc_pct_ww"][f][0],
-                                                               RANGES["Conc_pct_ww"][f][1] + 1e-9, 1.0))
+                                                               RANGES["Conc_pct_ww"][f][1] + 1e-9, 0.1))
         for cc in concs:
             for q in np.arange(flo, fhi + 1e-9, 0.1):
                 grid.append({"Fluid": f, "Conc_pct_ww": round(cc, 2), "Flow_lpm": round(q, 2), "C_rate": oc})
@@ -640,4 +640,5 @@ dead state and the coolant inlet as {INLET_OFFSET:.2f} °C above room temperatur
 - The models only know the tested range. Outside it, predictions are guesses.
 - Results apply to this test setup: its cells, module layout and channel geometry.
 - Temperature rise is predicted above room temperature, assuming the coolant starts near room temperature.
+- The battery temperature limit used on this site is {T_LIMIT:g} °C.
 """)
