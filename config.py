@@ -14,19 +14,19 @@ FLUIDS = [BASE_FLUID] + NANOFLUIDS
 
 C_RATES = [0.5, 1.0, 1.5]            # battery discharge C-rate
 FLOW_RATES_LPM = [1, 2, 3]           # coolant flow rate (litre/min)
-CONCENTRATIONS_PCT_WW = [5, 10, 15]  # nanoparticle loading, % w/w (see README warning)
+CONCENTRATIONS_PCT_WW = [0.5, 1.0, 1.5]  # nanoparticle loading, % w/w
 
 # Extra "validation" runs at in-between settings. They are NEVER used for
 # training; the model must predict them blind. Best proof the model works.
 VALIDATION_RUNS = [
     # (fluid, conc %w/w, flow lpm, C-rate)
     # Concentrations reuse batches you already mixed (no extra nanofluid needed).
-    # If you can afford one extra batch, add e.g. ("CuO", 7.5, 2.5, 1.25) to also
+    # If you can afford one extra batch, add e.g. ("CuO", 0.75, 2.5, 1.25) to also
     # test the model between concentrations.
-    ("CuO", 10, 2.5, 1.25),
-    ("CuO", 5, 1.5, 0.75),
-    ("Al2O3", 10, 2.5, 1.25),
-    ("Al2O3", 15, 1.5, 0.75),
+    ("CuO", 1.0, 2.5, 1.25),
+    ("CuO", 0.5, 1.5, 0.75),
+    ("Al2O3", 1.0, 2.5, 1.25),
+    ("Al2O3", 1.5, 1.5, 0.75),
     (BASE_FLUID, 0, 2.5, 1.25),
     (BASE_FLUID, 0, 1.5, 0.75),
 ]
